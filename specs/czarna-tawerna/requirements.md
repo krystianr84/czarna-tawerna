@@ -4,7 +4,7 @@ Specyfikacja prowadzona metodą Spec-Driven Development: **wymagania** (ten plik
 
 Status: ustalenia z etapów 1-3. Instrukcja etapu 4 nie została jeszcze opublikowana, więc wymagania będą uzupełniane. Przypisanie wymagań do etapów - w sekcji „Wymagania etapów”.
 
-**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4, N13); 34 testy. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
+**Stan kodu (2026-12-07):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6, W7, W9, N13); 40 testów. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
 
 ## Notacja EARS
 
@@ -29,10 +29,10 @@ Czarna Tawerna to tawerna-kawiarnia w klimacie pirackim. System działa jak kios
 | Pojęcie | Znaczenie |
 |---|---|
 | Klient | osoba, która samodzielnie składa zamówienie w kiosku |
-| Obsługa | pracownik tawerny (kasa, kuchnia), który zmienia status zamówienia (poczekalnia) |
+| Obsługa | pracownik tawerny (kasa, kuchnia), który zmienia status zamówienia w Kambuzie |
 | Kiosk | samoobsługowe stanowisko zamówień, jak w McDonald's czy KFC |
 | Strona obsługi | osobna strona dla pracowników pod adresem `/obsluga`, bez linku w kiosku, chroniona jednym wspólnym hasłem; zakładki Kambuz, Statystyki i O twórcach (W9.11-9.15) |
-| Panel obsługi | część strony obsługi do zmiany statusu zamówień (poczekalnia, W9.4) |
+| Status zamówienia | etap realizacji złożonego zamówienia: W realizacji → Do odbioru → Zrealizowano (W6.7-6.9) |
 | Pozycja menu | napój lub danie z karty, z ceną bazową |
 | Rozmiar | rozmiar napoju: Szalupa 250 ml, Bryg 350 ml (+3 zł), Galeon 450 ml (+5 zł) (poczekalnia) |
 | Łup (dodatek) | płatny dodatek do pozycji, np. shot espresso, dodatkowy ser |
@@ -46,7 +46,7 @@ Czarna Tawerna to tawerna-kawiarnia w klimacie pirackim. System działa jak kios
 | Kambuz | ekran kuchni z listą złożonych zamówień do przygotowania |
 | Dziennik pokładowy | historia złożonych zamówień zapisywana do pliku |
 | Statystyki | podsumowanie sprzedaży (liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i dodatki) |
-| Tablica statusów | ekran pokazujący zmiany statusu zamówień (poczekalnia) |
+| Tablica zamówień | ekran przy kasie pod adresem `/tablica`: numery zamówień „W realizacji” i „Do odbioru”; zamówienia zrealizowane z niej znikają (W9.16-9.18) |
 
 ## Wymagania funkcjonalne
 
@@ -120,7 +120,7 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 9. `[Event-driven]` GDY zmieni się zawartość koszyka lub kod rabatowy, system POWINIEN przeliczyć i pokazać wartość koszyka, każdy naliczony rabat z opisem, łączną kwotę rabatu i kwotę do zapłaty.
 10. `[Ubiquitous]` System NIE POWINIEN sprawdzać rodzaju rabatu instrukcjami warunkowymi w kodzie liczącym kwotę do zapłaty; nowy rodzaj rabatu dodaje się nową klasą, bez zmian w istniejącym kodzie (wzorzec Strategy).
 
-### W6. Zamówienie (rola 3 - Kwatermistrz) (etap 3: W6.1-6.6; statusy - poczekalnia)
+### W6. Zamówienie (rola 3 - Kwatermistrz) (etap 3)
 
 **Historyjka:** Jako klient chcę złożyć zamówienie i dostać jego numer.
 
@@ -130,21 +130,23 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 4. `[Unwanted]` JEŚLI koszyk jest pusty, TO system POWINIEN uniemożliwić złożenie zamówienia (nieaktywny przycisk w interfejsie, błąd w logice).
 5. `[Unwanted]` JEŚLI ktoś próbuje zmienić złożone zamówienie (dodać lub usunąć produkt, zmienić kod rabatowy, złożyć je ponownie), TO system POWINIEN odrzucić tę zmianę.
 6. `[Event-driven]` GDY zamówienie zostanie złożone, system POWINIEN rozpocząć nowe, puste zamówienie z tymi samymi obserwatorami.
-7. `[Ubiquitous]` System POWINIEN pozwalać obsłudze prowadzić zamówienie kolejno przez statusy: Nowe → Opłacone → W przygotowaniu → Gotowe do odbioru → Wydane (poczekalnia).
-8. `[State-driven]` PODCZAS gdy zamówienie ma status Nowe lub Opłacone, system POWINIEN pozwalać obsłudze je anulować (poczekalnia).
+7. `[Event-driven]` GDY zamówienie zostanie złożone, system POWINIEN nadać mu status „W realizacji” (decyzja 2026-12-07).
+8. `[Ubiquitous]` System POWINIEN pozwalać obsłudze zmieniać status złożonego zamówienia o jeden krok: „W realizacji” → „Do odbioru” → „Zrealizowano”, a także cofnąć „Do odbioru” do „W realizacji” (pomyłka obsługi); „Zrealizowano” jest statusem końcowym.
+9. `[Unwanted]` JEŚLI ktoś próbuje zmienić status zamówienia niezłożonego albo zrealizowanego lub przeskoczyć status (np. „W realizacji” → „Zrealizowano”), TO system POWINIEN odrzucić tę zmianę.
 
-### W7. Powiadomienia o zamówieniu (rola 4 - Szyper; podmiot - rola 3) (etap 3: W7.1-7.7; tablica statusów - poczekalnia)
+### W7. Powiadomienia o zamówieniu (rola 4 - Szyper; podmiot - rola 3) (etap 3)
 
 **Historyjka:** Jako tawerna chcę, żeby kuchnia, dziennik zamówień i statystyki same dowiadywały się o zamówieniach, bez przepisywania ich przez obsługę.
 
-1. `[Event-driven]` GDY w zamówieniu zostanie dodany lub usunięty produkt, zmieni się kod rabatowy albo zamówienie zostanie złożone, system POWINIEN powiadomić o tym zdarzeniu wszystkich zarejestrowanych obserwatorów.
+1. `[Event-driven]` GDY w zamówieniu zostanie dodany lub usunięty produkt, zmieni się kod rabatowy, zamówienie zostanie złożone albo zmieni się jego status, system POWINIEN powiadomić o tym zdarzeniu wszystkich zarejestrowanych obserwatorów.
 2. `[Ubiquitous]` System POWINIEN pozwalać podpiąć do zamówienia dowolnych obserwatorów tak, żeby zamówienie nie wiedziało, jacy obserwatorzy są do niego podłączeni; nowego obserwatora dodaje się bez zmian w klasie zamówienia (wzorzec Observer).
 3. `[Event-driven]` GDY zamówienie zostanie złożone, Kambuz POWINIEN dopisać je do listy zamówień do przygotowania (numer, godzina, produkty z dodatkami i ilościami), widocznej na stronie obsługi (W9.11).
 4. `[Event-driven]` GDY zamówienie zostanie złożone, Dziennik pokładowy POWINIEN dopisać je do pliku `dane/historia/zamowienia.jsonl` (numer, data i godzina, produkty z dodatkami, wartość, rabaty, kwota do zapłaty).
 5. `[Event-driven]` GDY zamówienie zostanie złożone, Statystyki POWINNY uwzględnić je w podsumowaniu sprzedaży: liczba zamówień, utarg, łączna kwota rabatów, najczęściej zamawiane pozycje i dodatki.
 6. `[Event-driven]` GDY aplikacja startuje, Statystyki POWINNY odtworzyć się z pliku historii, żeby obejmowały wszystkie zamówienia od początku działania tawerny.
 7. `[Ubiquitous]` System POWINIEN dzielić Kambuz, Dziennik i Statystyki między wszystkie otwarte kioski (jedna kuchnia i jedna historia dla całej tawerny).
-8. `[Event-driven]` GDY status zamówienia się zmieni, system POWINIEN automatycznie dopisać zdarzenie na tablicy statusów (poczekalnia).
+8. `[Event-driven]` GDY zamówienie zostanie złożone albo zmieni się jego status, Kambuz i tablica zamówień POWINNY pokazać aktualny status; zamówienie ze statusem „Zrealizowano” POWINNO zniknąć z obu.
+9. `[Ubiquitous]` System POWINIEN trzymać statusy zamówień w pamięci aplikacji; po ponownym uruchomieniu Kambuz i tablica zaczynają od pustej listy, a historia i statystyki zostają (decyzja 2026-12-07).
 
 ### W8. Paragon PDF (rola 4 - Szyper) - planowane (poczekalnia)
 
@@ -154,14 +156,14 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 2. `[Ubiquitous]` System POWINIEN umieszczać na paragonie numer zamówienia, produkty z dodatkami, ilości, ceny, sumę, rabaty z opisem i kwotę do zapłaty.
 3. `[Ubiquitous]` System POWINIEN poprawnie wyświetlać polskie znaki na paragonie.
 
-### W9. Interfejs kiosku i strona obsługi (rola 4 - Szyper) (etap 2: W9.1-9.3, W9.5-9.7; etap 3: W9.8-9.15; W9.4 - poczekalnia)
+### W9. Interfejs: kiosk, strona obsługi i tablica zamówień (rola 4 - Szyper) (etap 2: W9.1-9.3, W9.5-9.7; etap 3: W9.4, W9.8-9.18)
 
 **Historyjka:** Jako klient chcę obsługiwać kiosk w przeglądarce bez instrukcji.
 
-1. `[Ubiquitous]` System POWINIEN mieć interfejs graficzny w Streamlit z dwiema stronami: kiosk dla klienta (menu w zakładkach kategorii, koszyk w panelu bocznym) i strona obsługi (W9.11).
+1. `[Ubiquitous]` System POWINIEN mieć interfejs graficzny w Streamlit z trzema stronami: kiosk dla klienta (menu w zakładkach kategorii, koszyk w panelu bocznym), strona obsługi (W9.11) i tablica zamówień (W9.16).
 2. `[State-driven]` PODCZAS jednej sesji przeglądarki system POWINIEN zachowywać bieżące zamówienie (koszyk i kod rabatowy) między przeładowaniami strony.
 3. `[Ubiquitous]` System POWINIEN pokazywać kwoty w formacie „14,50 zł”.
-4. `[Ubiquitous]` System POWINIEN udostępniać panel obsługi do zmiany statusu i anulowania zamówień (poczekalnia; decyzja o osobnym widoku - zadanie 7.4a).
+4. `[Ubiquitous]` System POWINIEN pokazywać w Kambuzie status każdego zamówienia i przyciski zmiany statusu: „Do odbioru” przy zamówieniu w realizacji oraz „Zrealizowano” i „Cofnij do realizacji” przy zamówieniu do odbioru (etap 3, decyzja 2026-12-07).
 5. `[Ubiquitous]` System POWINIEN pokazywać menu jako kafelki z grafiką poglądową pozycji; grafika to plik `dane/zdjecia/<id>.jpg`, a jej pochodzenie (generowanie AI) jest opisane w `dane/zdjecia/ZRODLA.md` i w sprawozdaniu (etap 2).
 6. `[Unwanted]` JEŚLI dla pozycji nie ma pliku zdjęcia, TO system POWINIEN pokazać grafikę zastępczą `dane/zdjecia/brak.jpg` (dodanie pozycji nadal wymaga tylko zmiany `dane/menu.json`, W1.7).
 7. `[Ubiquitous]` System POWINIEN mieć zakładkę „O twórcach” (ostatnią) z krótkim opisem projektu i kartami członków zespołu: imię i nazwisko, piracka rola, obszar w projekcie, a na dole obrazek załogi `dane/zdjecia/crew.png`; bez numerów albumów (etap 2). Od etapu 3 zakładka jest na stronie obsługi, nie w kiosku (decyzja 2026-12-06).
@@ -173,6 +175,9 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 13. `[Unwanted]` JEŚLI podane hasło jest błędne, TO system POWINIEN pokazać komunikat „Błędne hasło” i nie wpuścić na stronę obsługi.
 14. `[Unwanted]` JEŚLI hasło obsługi nie jest skonfigurowane, TO system POWINIEN pokazać na stronie obsługi informację, jak je ustawić, zamiast błędu; kiosk działa normalnie.
 15. `[Event-driven]` GDY pracownik kliknie „Wyloguj”, system POWINIEN zamknąć dostęp do strony obsługi w tej sesji.
+16. `[Ubiquitous]` System POWINIEN mieć tablicę zamówień dla klientów pod adresem `/tablica` - bez hasła i bez linku w kiosku - z dwiema kolumnami „W realizacji” i „Do odbioru”, w których są tylko numery zamówień, pisane dużą czcionką (etap 3, decyzja 2026-12-07).
+17. `[State-driven]` PODCZAS gdy tablica zamówień jest otwarta, system POWINIEN odświeżać ją sam co 5 sekund; Kambuz odświeża się co 10 sekund (W9.11).
+18. `[Event-driven]` GDY obsługa zmieni status zamówienia, system POWINIEN pokazać zmianę na tablicy przy najbliższym odświeżeniu; zamówienie zrealizowane znika z tablicy.
 
 ## Wymagania niefunkcjonalne
 
@@ -183,7 +188,7 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 | N3 | Stosujemy tylko wzorce Fabryka (fabryka prosta z rejestrem typów, ang. Simple Factory), Decorator, Strategy i Observer (decyzja zespołu; wariant fabryki ustalony 2026-11-02, zadanie 8.2). |
 | N4 | Kod przestrzega zasad SOLID od początku; klasy abstrakcyjne przez `ABC` i `@abstractmethod`. W końcowej wersji zasady SOLID są wskazane w kodzie. |
 | N5 | Kwoty są liczone w groszach (`int`), żeby uniknąć błędów zaokrągleń typu `float` (np. `1.10 + 2.20 = 3.3000000000000003`); rabaty procentowe zaokrągla się w dół do pełnego grosza. |
-| N6 | Każda część ma testy jednostkowe pytest; wszystkie testy przechodzą. Od etapu 2 co najmniej 6 testów logiki (fabryka, koszyk, przypadki błędne); od etapu 3 łącznie co najmniej 14 testów, w tym ceny produktów z dodatkami (także kilkoma naraz), kwoty po każdym rabacie (także błędny kod), składanie zamówienia (także pustego) i powiadamianie obserwatorów. Każdy test sprawdza konkretny wynik, a nie tylko brak wyjątku. |
+| N6 | Każda część ma testy jednostkowe pytest; wszystkie testy przechodzą. Od etapu 2 co najmniej 6 testów logiki (fabryka, koszyk, przypadki błędne); od etapu 3 łącznie co najmniej 14 testów, w tym ceny produktów z dodatkami (także kilkoma naraz), kwoty po każdym rabacie (także błędny kod), składanie zamówienia (także pustego), powiadamianie obserwatorów oraz zmiany statusu (także niedozwolone). Każdy test sprawdza konkretny wynik, a nie tylko brak wyjątku. |
 | N7 | Archiwum do oddania (od etapu 2) nie zawiera `.venv/`, `__pycache__/` ani plików tymczasowych; od etapu 3 nie zawiera też historii zamówień (`dane/historia/`). Od etapu 3 zawiera `.streamlit/secrets.toml` ze skrótem hasła strony obsługi, a samo hasło podaje sprawozdanie - żeby prowadzący mógł obejrzeć Kambuz i Statystyki (W9.11). |
 | N8 | Każda osoba z zespołu rozumie cały kod i potrafi go obronić. |
 | N9 | `README.md` zawiera imiona, nazwiska i numery albumów całego zespołu oraz polecenia instalacji zależności, uruchomienia aplikacji i uruchomienia testów; zależności są w `requirements.txt` (etap 2). |
@@ -200,13 +205,14 @@ Co z wymagań musi działać i być opisane w danym etapie. Kod w projekcie odpo
 |---|---|---|---|---|
 | 1 | zespół, technologia, koncepcja lokalu, wstępne menu | N1, N11 | strona tytułowa, rozdział 1 | `E1_Nazwisko_Imie_nralbumu.pdf` |
 | 2 | menu i koszyk, fabryka, logika oddzielona od interfejsu, testy, README | W1, W4, W9.1-9.3, N2, N4, N5, N6, N9, N10 | rozdział 2 „Menu i koszyk”: diagram klas UML, fabryka w projekcie, oddzielenie logiki od interfejsu, decyzje projektowe z rozważanymi alternatywami, zrzuty ekranu (aplikacja i wynik testów); poprawki w rozdziale 1 | `E2_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-2), bez plików tymczasowych (N7) |
-| 3 (termin: koniec grudnia 2026) | dodatki (Decorator), rabaty (Strategy), składanie zamówienia, powiadomienia (Observer), co najmniej 14 testów; najpierw poprawki uwag do etapu 2 | W0, W3, W4.4, W5, W6.1-6.6, W7.1-7.7, W9.1-9.2, W9.7-9.15, N6, N7, N12, N13 | rozdział 3 „Dodatki, rabaty i składanie zamówienia”: diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów; Decorator, Strategy i Observer w projekcie; decyzje projektowe; zrzuty ekranu (produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, efekt obserwatorów, wynik testów); poprawki w rozdziałach 1-2 | `E3_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-3), bez plików tymczasowych i historii zamówień (N7) |
+| 3 (termin: koniec grudnia 2026) | dodatki (Decorator), rabaty (Strategy), składanie zamówienia, powiadomienia (Observer), co najmniej 14 testów; najpierw poprawki uwag do etapu 2 | W0, W3, W4.4, W5, W6, W7, W9.1-9.2, W9.4, W9.7-9.18, N6, N7, N12, N13 | rozdział 3 „Dodatki, rabaty i składanie zamówienia”: diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów; Decorator, Strategy i Observer w projekcie; decyzje projektowe; zrzuty ekranu (produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, efekt obserwatorów, w tym Kambuz ze statusami i tablica zamówień, wynik testów); poprawki w rozdziałach 1-2 | `E3_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-3), bez plików tymczasowych i historii zamówień (N7) |
 | 4 | po publikacji instrukcji | | | |
 
 ## Poza zakresem (na razie)
 
 - Rozmiary napojów (W2) - przygotowane w projekcie produktu (W3.8), kod w poczekalni do czasu, aż obejmie je instrukcja.
-- Statusy zamówienia, panel obsługi i tablica statusów (W6.7-6.8, W7.8, W9.4) - w poczekalni; etap 3 tego nie wymaga. Panel obsługi trafi na stronę obsługi.
+- Statusy z poczekalni (Nowe, Opłacone, W przygotowaniu, Gotowe do odbioru, Wydane) i anulowanie zamówień - zastąpione trzema prostszymi statusami (W6.7-6.9, decyzja 2026-12-07); kod statusów z poczekalni nie wraca.
+- Zapisywanie statusów w historii i odtwarzanie Kambuza i tablicy po ponownym uruchomieniu (W7.9).
 - Konta i role pracowników - wystarcza jedno wspólne hasło obsługi (decyzja 2026-12-06).
 - Program lojalnościowy (Karta Załogi) i zestawy - odłożone do instrukcji kolejnych etapów.
 - Płatności, konta użytkowników i baza danych; trwała jest tylko historia zamówień w pliku (N12).

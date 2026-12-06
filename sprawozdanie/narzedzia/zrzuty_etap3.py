@@ -1,4 +1,4 @@
-"""Zrzuty ekranu do rozdziału 3: dodatki, rabaty, zamówienie, obserwatorzy.
+"""Zrzuty do rozdziału 3: dodatki, rabaty, zamówienie, obserwatorzy, tablica.
 
 Wymaga działającej aplikacji (port 8599), pustej historii zamówień
 i hasła obsługi w .streamlit/secrets.toml.
@@ -117,11 +117,21 @@ with sync_playwright() as p:
     obsluga.get_by_role("button", name="Wejdź").click()
     obsluga.get_by_role("tab", name="Kambuz").wait_for(timeout=30000)
     obsluga.wait_for_timeout(1500)
+    obsluga.get_by_role("button", name="Do odbioru").first.click()  # pierwsze zamówienie
+    obsluga.wait_for_timeout(1500)
+    obsluga.mouse.move(5, 5)
     obsluga.screenshot(path=WYJSCIE / "zrzut_kambuz.png")
+    # tablica przy kasie - kolejna sesja, bez hasła
+    tablica = przegladarka.new_context(viewport={"width": 1000, "height": 600},
+                                       device_scale_factor=2).new_page()
+    tablica.goto(URL + "/tablica")
+    tablica.get_by_text("CT-2026-0001").wait_for(timeout=30000)
+    tablica.wait_for_timeout(1500)
+    tablica.screenshot(path=WYJSCIE / "zrzut_tablica.png")
     obsluga.get_by_role("tab", name="Statystyki").click()
     obsluga.wait_for_timeout(1500)
     obsluga.screenshot(path=WYJSCIE / "zrzut_statystyki.png")
     przegladarka.close()
-for plik in ("zrzut_kambuz.png", "zrzut_statystyki.png"):
+for plik in ("zrzut_kambuz.png", "zrzut_tablica.png", "zrzut_statystyki.png"):
     crop_bottom(WYJSCIE / plik)
 print("zrzuty w", WYJSCIE)

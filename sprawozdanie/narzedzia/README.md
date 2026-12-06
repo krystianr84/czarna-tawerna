@@ -18,7 +18,7 @@ foreach ($d in "diagram_klas_etap3", "diagram_dekorator", "diagram_strategia", "
 .venv\Scripts\python -m streamlit run app.py --server.headless true --server.port 8599
 .venv\Scripts\python sprawozdanie/narzedzia/zrzut_kiosku.py sprawozdanie/zasoby/zrzut_kiosk_menu_koszyk.png
 
-# zrzuty etapu 3 (dodatki, koszyk z rabatem, złożenie, Kambuz, Statystyki):
+# zrzuty etapu 3 (dodatki, koszyk z rabatem, złożenie, Kambuz ze statusami, tablica, Statystyki):
 # aplikacja jak wyżej, PUSTA historia (usuń dane/historia przed startem serwera)
 # i hasło obsługi w .streamlit/secrets.toml; po zrzutach usuń dane/historia
 .venv\Scripts\python sprawozdanie/narzedzia/zrzuty_etap3.py sprawozdanie/zasoby HASLO

@@ -186,6 +186,13 @@ classDiagram
         USUNIETO_POZYCJE
         ZMIENIONO_KOD
         ZLOZONO
+        ZMIENIONO_STATUS
+    }
+    class OrderStatus {
+        <<enumeration>>
+        W_REALIZACJI
+        DO_ODBIORU
+        ZREALIZOWANO
     }
     class OrderObserver {
         <<abstract>>
@@ -196,6 +203,7 @@ classDiagram
         kod: DiscountStrategy | None
         numer: str | None
         data_zlozenia: datetime | None
+        status: OrderStatus | None
         add(produkt, ilosc) CartItem
         remove(wpis)
         set_code(strategia)
@@ -207,6 +215,7 @@ classDiagram
         amount_due() int
         is_placed() bool
         place(numeracja, chwila)
+        change_status(nowy)
         add_observer(obserwator)
         remove_observer(obserwator)
     }
@@ -215,6 +224,7 @@ classDiagram
     Order o-- OrderObserver : powiadamia
     Order ..> OrderNumbering : numer przy złożeniu
     Order ..> OrderEvent
+    Order --> OrderStatus
     Order ..> AppliedDiscount
     class OrderNumbering {
         next_number(rok) str
@@ -224,6 +234,7 @@ classDiagram
 - `CartItem` trzyma teraz `produkt: Product` zamiast `pozycja: MenuItem` (W3.8); `value() = produkt.price() * ilosc`. `Cart` się nie zmienia (poza typem w `add`).
 - `Order` to **bieżące** zamówienie - istnieje od początku sesji i ma w sobie prywatny koszyk (W6.1). Na zewnątrz pokazuje tylko krotkę `pozycje`; zmiany idą przez `Order.add()` / `Order.remove()`, żeby zamówienie mogło powiadomić obserwatorów i odrzucić zmianę po złożeniu. `kod` to strategia kodu albo `None`, gdy klient nie podał kodu.
 - `Order.place(numeracja, chwila)` najpierw sprawdza, czy zamówienie nie jest puste ani już złożone, i dopiero potem pobiera numer - błędna próba nie zużywa numeru.
+- **Status** (W6.7-6.9, decyzja 2026-12-07): `OrderStatus` to enum z wartościami do wyświetlenia („W realizacji”, „Do odbioru”, „Zrealizowano”). Przed złożeniem `status` jest `None`; `place()` ustawia `W_REALIZACJI`. `change_status(nowy)` sprawdza przejście w stałej `DOZWOLONE_PRZEJSCIA` (słownik: status → zbiór statusów, do których wolno przejść): `W_REALIZACJI → {DO_ODBIORU}`, `DO_ODBIORU → {ZREALIZOWANO, W_REALIZACJI}`, `ZREALIZOWANO → {}`. Zamówienie niezłożone albo niedozwolone przejście → `ValueError`; po udanej zmianie zdarzenie `ZMIENIONO_STATUS`. Zmiana statusu nie narusza zasady „złożonego zamówienia nie można zmieniać” (W6.5) - nie zmienia pozycji, kwot ani kodu, tylko etap realizacji.
 - `OrderNumbering(ostatni=0)` - `next_number(rok)` zwraca `CT-{rok}-{n:04d}` z licznikiem, który się nie zeruje (W6.2-6.3); przy 10000. zamówieniu numer po prostu ma pięć cyfr. Licznik chroni `threading.Lock`, bo kioski (sesje Streamlita) działają w osobnych wątkach.
 
 ## Wzorce projektowe
@@ -273,17 +284,19 @@ Stosujemy tylko cztery wzorce (N3). W etapie 3 w kodzie są wszystkie cztery.
 
 - **Problem:** po złożeniu zamówienia kuchnia ma je dostać, historia - zapisać, a statystyki - policzyć. Gdyby `Order` wołał te klasy bezpośrednio, każda nowa reakcja wymagałaby zmiany zamówienia.
 - **Rozwiązanie:** `Order` (podmiot) trzyma listę obiektów typu `OrderObserver` i po każdym zdarzeniu woła `update(zamowienie, zdarzenie)` na każdym z nich. Nie zna ich klas (W7.2).
-- **Zdarzenia** (`OrderEvent`): `DODANO_POZYCJE` (`add`), `USUNIETO_POZYCJE` (`remove`), `ZMIENIONO_KOD` (`set_code`, `remove_code`), `ZLOZONO` (`place`).
-- **Obserwatorzy** (pakiet `obserwatorzy`, wszyscy reagują na `ZLOZONO`, pozostałe zdarzenia pomijają):
+- **Zdarzenia** (`OrderEvent`): `DODANO_POZYCJE` (`add`), `USUNIETO_POZYCJE` (`remove`), `ZMIENIONO_KOD` (`set_code`, `remove_code`), `ZLOZONO` (`place`), `ZMIENIONO_STATUS` (`change_status`).
+- **Obserwatorzy** (pakiet `obserwatorzy`, wszyscy reagują na `ZLOZONO`; Kambuz także na `ZMIENIONO_STATUS`; pozostałe zdarzenia pomijają):
 
   | Klasa | Nazwa w kiosku | Co robi | Gdzie widać efekt |
   |---|---|---|---|
-  | `Galley` | Kambuz | dopisuje złożone zamówienie do listy do przygotowania (od najstarszego) | zakładka „Kambuz” na stronie obsługi |
+  | `Galley` | Kambuz | dopisuje złożone zamówienie do listy (od najstarszego); po zmianie statusu na „Zrealizowano” usuwa je z listy | zakładka „Kambuz” na stronie obsługi i tablica zamówień `/tablica` |
   | `Logbook` | Dziennik pokładowy | dopisuje zamówienie jako wiersz JSON do `dane/historia/zamowienia.jsonl`; `records()` czyta historię, `last_sequence()` - ostatni numer | plik historii |
   | `SalesStats` | Statystyki | liczba zamówień, utarg (suma kwot do zapłaty), suma rabatów, najczęściej zamawiane pozycje i dodatki (`collections.Counter`); przy starcie `SalesStats.from_records(logbook.records())` | zakładka „Statystyki” na stronie obsługi |
 
 - **Jeden format rekordu:** funkcja `order_record(zamowienie) -> dict` (`obserwatorzy/rekord.py`) zamienia złożone zamówienie na słownik zapisywany w historii; `SalesStats` liczy zarówno ze świeżego zamówienia, jak i z historii przez ten sam rekord, więc wyniki po restarcie są takie same.
 - **Nowy obserwator:** klasa z metodą `update()` dziedzicząca po `OrderObserver` i jedna linia w `SharedResources` (lista obserwatorów) - bez zmian w `Order`.
+- **Kambuz po statusach** (W7.8-7.9, W9.4): `Galley.active()` zwraca zamówienia „W realizacji” i „Do odbioru” (od najstarszego), `Galley.with_status(status)` - tylko z danym statusem (dla kolumn tablicy), `Galley.change_status(numer, nowy)` - szuka zamówienia po numerze (brak → `KeyError`) i woła na nim `change_status()`; samo usunięcie zrealizowanego robi `update()` po zdarzeniu `ZMIENIONO_STATUS`, więc Kambuz zachowuje się tak samo bez względu na to, kto zmienił status. Listę chroni `threading.Lock` (kioski, strona obsługi i tablica to osobne wątki). Lista jest tylko w pamięci - po ponownym uruchomieniu jest pusta, historia i statystyki zostają (W7.9). `Logbook` i `SalesStats` pomijają `ZMIENIONO_STATUS`.
+- **Tablica nie jest osobnym obserwatorem:** pokazuje te same zamówienia co Kambuz, więc czyta je z `Galley`; drugi obserwator trzymałby drugą listę tych samych zamówień, która mogłaby się rozjechać z kuchnią.
 - **Nowe zamówienie po złożeniu** (W6.6): `Tavern.place_order()` tworzy nowe `Order` i podpina do niego tych samych obserwatorów z `SharedResources`.
 - **Odrzucone:** obserwator odświeżający ekran - w Streamlit niepotrzebny (ekran rysuje się od nowa po każdym kliknięciu; uwaga w instrukcji etapu 3); `Protocol` zamiast `ABC` - `ABC` jest spójne z resztą projektu (N4) i jawnie pokazuje rolę w diagramie.
 
@@ -356,16 +369,21 @@ sequenceDiagram
 
 ## Interfejs (`app.py`, `app_pages/`)
 
-Dwie strony w `st.navigation(..., position="hidden")` - bez menu nawigacji, każda strona ma swój adres (W9.11):
+Trzy strony w `st.navigation(..., position="hidden")` - bez menu nawigacji, każda strona ma swój adres (W9.11, W9.16):
 
 | Plik | Adres | Dla kogo | Zawartość |
 |---|---|---|---|
 | `app.py` | - | - | punkt wejścia: `st.set_page_config`, nawigacja |
 | `app_pages/wspolne.py` | - | - | wspólne dla stron: ścieżki, `data_version()`, `shared_resources()` (`st.cache_resource`), `kiosk_session()` - `Tavern` w `st.session_state` |
 | `app_pages/kiosk.py` | `/` (domyślna) | klient | logo, menu w zakładkach kategorii, okno „Dobierz łupy”, koszyk w panelu bocznym |
-| `app_pages/obsluga.py` | `/obsluga` | pracownik | pole hasła; po zalogowaniu zakładki „Kambuz”, „Statystyki”, „O twórcach” i przycisk „Wyloguj” |
+| `app_pages/obsluga.py` | `/obsluga` | pracownik | pole hasła; po zalogowaniu zakładki „Kambuz” (ze statusami i przyciskami zmiany), „Statystyki”, „O twórcach” i przycisk „Wyloguj” |
+| `app_pages/tablica.py` | `/tablica` | klienci przy kasie | dwie kolumny „W realizacji” i „Do odbioru” z dużymi numerami zamówień; bez hasła, bez panelu bocznego i bez przycisków |
 
-Kiosk nie ma linku do strony obsługi - pracownik wpisuje adres `…/obsluga` sam (decyzja 2026-12-06); strona obsługi ma link „Wróć do kiosku” (`st.page_link`).
+Kiosk nie ma linku do strony obsługi ani do tablicy - pracownik wpisuje adres `…/obsluga` sam (decyzja 2026-12-06), a tablicę otwiera się na ekranie przy kasie pod `…/tablica` (decyzja 2026-12-07); strona obsługi ma link „Wróć do kiosku” (`st.page_link`).
+
+**Kambuz ze statusami (W9.4):** kafelek zamówienia pokazuje numer, godzinę, status i pozycje; przy „W realizacji” przycisk „Do odbioru”, przy „Do odbioru” przyciski „Zrealizowano” i „Cofnij do realizacji”. Przycisk woła `Galley.change_status(numer, …)`; po kliknięciu fragment Kambuza rysuje się od nowa. Kambuz odświeża się dalej co 10 s (nowe zamówienia z kiosków).
+
+**Tablica zamówień (W9.16-9.18):** `@st.fragment(run_every="5s")` czyta `Galley.with_status()` dla obu statusów i pokazuje numery dużą czcionką (od najstarszego); pusta kolumna - krótki napis zamiast numerów. Tablica nic nie zmienia - tylko czyta stan wspólny z `shared_resources()`.
 
 **Hasło obsługi (W9.12-9.15, N13):**
 
@@ -457,6 +475,8 @@ Katalog `dane/historia/` jest w `.gitignore` i poza ZIP-em (N7, N12); `Logbook` 
 | procent rabatu spoza 1-100, ujemna kwota lub próg | `ValueError` |
 | złożenie pustego zamówienia | `ValueError` |
 | zmiana lub ponowne złożenie złożonego zamówienia | `ValueError` |
+| zmiana statusu zamówienia niezłożonego, zrealizowanego albo z przeskokiem statusu | `ValueError` |
+| zmiana statusu zamówienia, którego nie ma w Kambuzie (np. już zrealizowanego) | `KeyError` |
 
 Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy od klienta (kod rabatowy); pozostałym zapobiega (limity pól, nieaktywny przycisk).
 
@@ -464,14 +484,14 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 
 - pytest, testy w `tests/` - po jednym pliku na pakiet: `test_menu.py`, `test_personalizacja.py` (nowy), `test_zamowienia.py`, `test_obserwatorzy.py` (nowy), `test_tawerna.py`.
 - Fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`), `zasoby` (`open_tavern` z historią w `tmp_path`) i `tawerna`.
-- Etap 2 zostawił 12 testów; etap 3 dodaje 22 (razem 34, wymagane co najmniej 14 - N6):
+- Etap 2 zostawił 12 testów; etap 3 dodaje 22, a statusy (2026-12-07) - kolejne 6 (razem 40, wymagane co najmniej 14 - N6):
 
   | Plik | Nowe testy |
   |---|---|
   | `test_personalizacja.py` | cena z jednym dodatkiem; z kilkoma różnymi i powtórzonymi naraz (+ opis „2× …”); dodatek z innej grupy odrzucony; szósta sztuka odrzucona |
   | `test_menu.py` | dodatki z grupy kategorii lub pozycji (nadpisanie dla owsianki); dodatek wspólny dla kilku grup, Tortuga i zimne trunki bez mleka i shotu |
-| `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod w katalogu; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
-  | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii |
+| `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod w katalogu; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach; **statusy:** złożone zamówienie ma status „W realizacji”, przejścia do „Do odbioru” i „Zrealizowano” oraz cofnięcie; przeskok, zmiana po „Zrealizowano” i zmiana niezłożonego odrzucone; zmiana statusu powiadamia obserwatorów (`ZMIENIONO_STATUS`) |
+  | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii; **statusy:** Kambuz zmienia status po numerze i dzieli zamówienia na kolumny tablicy (`with_status`), zrealizowane znika z Kambuza; nieznany numer → `KeyError` |
   | `test_haslo.py` | poprawne hasło przyjęte, błędne i uszkodzony zapis odrzucone; ta sama treść daje różne skróty (losowa sól) |
 | `test_tawerna.py` | błędny kod nie zmienia rabatów zamówienia; po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
 
@@ -483,9 +503,9 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 - **3.1 Diagram klas** - przegląd wszystkich klas bez pól i metod (`diagram_klas_etap3.png`; pełny diagram z polami był na A4 nieczytelny) oraz po jednym diagramie z polami i metodami na wzorzec w punktach 3.2-3.4 (`diagram_dekorator.png`, `diagram_strategia.png`, `diagram_obserwator.png`); źródła `.mmd` w `sprawozdanie/zasoby/`.
 - **3.2 Dekorator** - sekcja „Decorator” wyżej: role, problem eksplozji klas (liczba wariantów), wielokrotny dodatek jako kilka warstw, gotowość na rozmiary.
 - **3.3 Strategia** - sekcja „Strategy”: role, kod `applied_discounts()` bez `if` na rodzaj, kroki dodania nowego rabatu (klasa + `register` + wpis JSON) i dlaczego `Order` się nie zmienia.
-- **3.4 Obserwator** - sekcja „Observer”: podmiot, obserwatorzy, zdarzenia, tabela obserwatorów, dodanie nowego bez zmiany `Order`.
+- **3.4 Obserwator** - sekcja „Observer”: podmiot, obserwatorzy, zdarzenia, tabela obserwatorów, dodanie nowego bez zmiany `Order`; statusy zamówienia (tabela przejść) i Kambuz reagujący na `ZMIENIONO_STATUS`, tablica zamówień jako widok Kambuza.
 - **3.5 Decyzje projektowe** - tabela niżej.
-- **3.6 Zrzuty ekranu** - okno „Dobierz łupy” z ceną; koszyk z dodatkami, kodem i rabatem za kwotę; komunikat po złożeniu; strona obsługi (logowanie, „Kambuz”, „Statystyki”) z hasłem do sprawdzenia oraz fragment `zamowienia.jsonl`; wynik `pytest -v`. Skrypt `sprawozdanie/narzedzia/zrzuty_etap3.py`.
+- **3.6 Zrzuty ekranu** - okno „Dobierz łupy” z ceną; koszyk z dodatkami, kodem i rabatem za kwotę; komunikat po złożeniu; strona obsługi (logowanie, „Kambuz” ze statusami i przyciskami, „Statystyki”) z hasłem do sprawdzenia; tablica zamówień z numerami w obu kolumnach; fragment `zamowienia.jsonl`; wynik `pytest -v`. Skrypt `sprawozdanie/narzedzia/zrzuty_etap3.py`.
 
 ### Decyzje projektowe etapu 3
 
@@ -502,6 +522,9 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 | osobna strona obsługi `/obsluga` z jednym wspólnym hasłem, bez linku w kiosku | klient widzi tylko menu i koszyk; kuchnia i statystyki sprzedaży nie są dla klientów; jedno hasło wystarcza w małej tawernie i na pokazie | zakładki w kiosku (pierwsza wersja) - każdy klient widział utarg; konta pracowników z rolami - niepotrzebne przy jednej obsłudze; logowanie kontem Google (`st.login`) - nowa biblioteka i konfiguracja OAuth poza technologią z etapu 1 |
 | hasło jako skrót PBKDF2 w `st.secrets` | hasło nie trafia do repozytorium ani do kodu; skrót z solą, porównanie odporne na pomiar czasu | hasło otwartym tekstem w kodzie lub w Secrets - widać je po wycieku pliku lub w repozytorium |
 | pamięć zasobów zależna od wersji plików (`data_version()`) | po wdrożeniu zmiany w danych lub logice kiosk sam pokazuje nową wersję - bez tego Streamlit Cloud oddawał menu sprzed zmiany grup dodatków (2026-12-06) | ręczny restart aplikacji po każdym wdrożeniu; `ttl` w `st.cache_resource` - okresowo gubiłby Kambuz także bez zmian |
+| trzy statusy (W realizacji, Do odbioru, Zrealizowano) jako enum ze słownikiem dozwolonych przejść; cofnięcie o jeden krok z „Do odbioru” | tyle potrzebuje kuchnia i klient przy kasie; słownik przejść zamienia regułę na dane, bez łańcucha `if`; cofnięcie naprawia pomyłkę obsługi (decyzja 2026-12-07) | pięć statusów z anulowaniem (poczekalnia) - opłacanie jest poza kioskiem; wzorzec State - spoza ustalonych czterech (N3) i za ciężki na trzy statusy; dowolna zmiana statusu bez reguł - można by „odrealizować” wydane zamówienie |
+| tablica zamówień jako osobna strona bez hasła, czytająca listę z Kambuza | ekran przy kasie pokazuje tylko numery, więc nie ma czego chronić; jedna lista zamówień dla kuchni i tablicy - nie mogą się rozjechać | zakładka w kiosku - klient przy kiosku nie potrzebuje tablicy; osobny obserwator tablicy - druga lista tych samych zamówień; tablica z hasłem - ekran publiczny i tak pokazuje ją wszystkim |
+| statusy tylko w pamięci aplikacji | po restarcie kuchnia i tak zaczyna od nowa, a kod zostaje prosty; historia i statystyki są w pliku (decyzja 2026-12-07) | zapisywanie zmian statusu w historii i odtwarzanie Kambuza - więcej kodu i testów przy rzadkich restartach |
 | obserwatorzy w osobnym pakiecie `obserwatorzy` | `Order` nie importuje obserwatorów (W7.2); logika testowalna bez Streamlita | obserwatorzy w `interfejs` - mieszaliby logikę z warstwą sesji |
 
 ## Etap 2 - materiał do rozdziału 2 sprawozdania
@@ -547,6 +570,5 @@ Obrazki odtwarzają skrypty z `sprawozdanie/narzedzia/` (opis w tamtejszym `READ
 
 ## Otwarte decyzje
 
-- Zakres etapu 4 - po publikacji instrukcji; wtedy decyzja, które elementy wracają z poczekalni (statusy, panel obsługi, tablica statusów, paragon PDF, rozmiary).
-- Panel obsługi (statusy zamówień) - gdy wróci z poczekalni, trafi na stronę obsługi `/obsluga`.
+- Zakres etapu 4 - po publikacji instrukcji; wtedy decyzja, które elementy wracają z poczekalni (paragon PDF, rozmiary). Statusy i tablica są już w etapie 3 w uproszczonej postaci (decyzja 2026-12-07); kod statusów z poczekalni nie wraca.
 - Program lojalnościowy (Karta Załogi) i zestawy - czy wracają.

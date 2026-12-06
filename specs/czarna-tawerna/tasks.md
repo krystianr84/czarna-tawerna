@@ -159,6 +159,17 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 - [x] 9.37 Podział interfejsu na strony: `app.py` (nawigacja ukryta), `app_pages/wspolne.py`, `app_pages/kiosk.py`, `app_pages/obsluga.py` (hasło, Kambuz, Statystyki, O twórcach, „Wyloguj”); `.streamlit/secrets.toml.example` - Krystian Rutkowski - _W9.1, W9.7, W9.11-9.15_
 - [x] 9.38 Polecenie PEP 8 z `app_pages` (README, CONTRIBUTING, CLAUDE.md, `setup.cfg`, szablony `.github`), README: strona obsługi i ustawienie hasła lokalnie i w Streamlit Cloud - Krystian Rutkowski - _N9, N10_
 
+### Statusy zamówień i tablica zamówień (decyzja 2026-12-07)
+
+- [x] 9.39 Specyfikacja: W6.7-6.9, W7.1, W7.8-7.9, W9.1, W9.4, W9.16-9.18, N6 w `requirements.md`; statusy, Kambuz, tablica, błędy, testy i decyzje w `design.md` - Krystian Rutkowski
+- [x] 9.40 `OrderStatus` (enum), `DOZWOLONE_PRZEJSCIA`, `Order.status`, `Order.change_status()` (`ValueError` przy niezłożonym, zrealizowanym i przeskoku), zdarzenie `OrderEvent.ZMIENIONO_STATUS`; status „W realizacji” po `place()` - Katarzyna Pater - _W6.7-6.9, W7.1_
+- [x] 9.41 Testy statusów w `tests/test_zamowienia.py` (status po złożeniu, przejścia i cofnięcie, niedozwolone zmiany, powiadomienie) - Katarzyna Pater - _N6_
+- [x] 9.42 `Galley`: `active()` zamiast `to_prepare()`, `with_status()`, `change_status(numer, nowy)` (`KeyError` dla nieznanego numeru), usuwanie zrealizowanych w `update()`, `threading.Lock`; testy w `tests/test_obserwatorzy.py` - Krystian Rutkowski - _W7.8-7.9, N6_
+- [x] 9.43 Kambuz ze statusem i przyciskami „Do odbioru”, „Zrealizowano”, „Cofnij do realizacji” (`app_pages/obsluga.py`) - Krystian Rutkowski - _W9.4_
+- [x] 9.44 Strona `app_pages/tablica.py` (`/tablica`, bez hasła, dwie kolumny, duże numery, odświeżanie co 5 s), wpis w `app.py`; sprawdzenie na żywo (kiosk → Kambuz → tablica; Edge 2026-12-07) - Krystian Rutkowski - _W9.1, W9.16-9.18_
+- [x] 9.45 Wszystkie testy przechodzą, `pycodestyle` bez uwag; `README.md` (tablica, statusy), `CLAUDE.md`, `POCZEKALNIA.md` (statusy z poczekalni nie wracają) - Krystian Rutkowski - _N6, N10_
+- [x] 9.46 Rozdział 3: statusy i tablica w 3.4, nowe decyzje w 3.5, zrzuty Kambuza ze statusami i tablicy w 3.6 (`zrzuty_etap3.py`), nowy wynik testów; diagram obserwatora z `OrderStatus` - Krystian Rutkowski (3.4 - z Katarzyną Pater)
+
 ### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
 
 - [x] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz
@@ -167,7 +178,7 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 - [x] 9.27 3.4 Obserwator w projekcie: podmiot, obserwatorzy, zdarzenia, dodanie nowego obserwatora - Krystian Rutkowski (podmiot - Katarzyna Pater)
 - [x] 9.28 3.5 Decyzje projektowe etapu 3 z uzasadnieniem - Wiktor Purgał
 - [x] 9.29 3.6 Zrzuty ekranu: produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, Kambuz i Statystyki, plik historii, wynik `pytest -v` (skrypty w `sprawozdanie/narzedzia/`) - Krystian Rutkowski
-- [ ] 9.30 Rozdział 3 w generatorze (gotowy, wersja robocza 2026-12-06; poprawki w rozdziałach 1-2) i eksport do `E3_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_
+- [ ] 9.30 Rozdział 3 w generatorze (gotowy, wersja robocza 2026-12-06; poprawki w rozdziałach 1-2; PDF-y i ZIP-y wygenerowane ponownie 2026-12-07 ze statusami, 21 stron; czekamy na uwagi zespołu) i eksport do `E3_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_
 
 ### Oddanie
 

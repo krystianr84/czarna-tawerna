@@ -1,7 +1,9 @@
 classDiagram
     direction TB
     class Order {
+        status: OrderStatus | None
         _obserwatorzy: list
+        change_status(nowy)
         add_observer(obserwator)
         remove_observer(obserwator)
         _notify(zdarzenie)
@@ -16,14 +18,24 @@ classDiagram
         USUNIETO_POZYCJE
         ZMIENIONO_KOD
         ZLOZONO
+        ZMIENIONO_STATUS
     }
+    class OrderStatus {
+        <<enumeration>>
+        W_REALIZACJI
+        DO_ODBIORU
+        ZREALIZOWANO
+    }
+    Order --> OrderStatus
     Order o-- OrderObserver : powiadamia
     Order ..> OrderEvent
     OrderObserver <|-- Galley
     OrderObserver <|-- Logbook
     OrderObserver <|-- SalesStats
     class Galley {
-        to_prepare() list
+        active() list
+        with_status(status) list
+        change_status(numer, nowy)
     }
     class Logbook {
         plik: Path

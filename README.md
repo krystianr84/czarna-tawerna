@@ -9,7 +9,7 @@
 
 System zamówień w pirackiej tawernie - projekt semestralny z przedmiotu **Programowanie obiektowe II** (Akademia Humanistyczno-Ekonomiczna w Łodzi, Informatyka, rok akademicki 2026/2027).
 
-Aplikacja działa jak kiosk samoobsługowy w tawernie-kawiarni: klient przegląda menu, dobiera do pozycji dodatki („łupy”), wpisuje kod rabatowy i składa zamówienie, a kuchnia (Kambuz), dziennik zamówień i statystyki dowiadują się o nim same.
+Aplikacja działa jak kiosk samoobsługowy w tawernie-kawiarni: klient przegląda menu, dobiera do pozycji dodatki („łupy”), wpisuje kod rabatowy i składa zamówienie, a kuchnia (Kambuz), dziennik zamówień i statystyki dowiadują się o nim same. Obsługa prowadzi zamówienie przez statusy, a klienci widzą swój numer na tablicy zamówień przy kasie.
 
 > **Status:** etap 3 z 4 - dodatki, rabaty i składanie zamówienia.
 
@@ -90,7 +90,9 @@ Coś nie działa? Zob. [Najczęstsze problemy](#najczęstsze-problemy).
 - Koszyk w panelu bocznym: produkty z dodatkami, wartość, usuwanie pozycji.
 - Rabaty: 10% od zamówienia za co najmniej 150 zł i jeden kod rabatowy (`AHOJ15` - 15%, `SKARB10` - 10 zł); podsumowanie z wartością koszyka, rabatami i kwotą do zapłaty.
 - Składanie zamówienia: numer `CT-RRRR-NNNN`, data i godzina; potem zaczyna się nowe, puste zamówienie. Przy pustym koszyku przycisk „Zamawiam” jest nieaktywny.
-- Strona obsługi pod adresem `/obsluga` (np. http://localhost:8501/obsluga), bez linku w kiosku, chroniona hasłem - zob. [Hasło strony obsługi](#hasło-strony-obsługi). Zakładki: „Kambuz” - zamówienia do przygotowania, „Statystyki” - liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i łupy (obie odświeżają się co 10 s i są wspólne dla wszystkich otwartych kiosków), „O twórcach” - opis projektu i karty zespołu.
+- Strona obsługi pod adresem `/obsluga` (np. http://localhost:8501/obsluga), bez linku w kiosku, chroniona hasłem - zob. [Hasło strony obsługi](#hasło-strony-obsługi). Zakładki: „Kambuz” - zamówienia w realizacji i do odbioru z przyciskami zmiany statusu („Do odbioru”, „Zrealizowano”, „Cofnij do realizacji”), „Statystyki” - liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i łupy (obie odświeżają się co 10 s i są wspólne dla wszystkich otwartych kiosków), „O twórcach” - opis projektu i karty zespołu.
+- Statusy zamówienia: „W realizacji” po złożeniu → „Do odbioru” → „Zrealizowano” (z „Do odbioru” można cofnąć); niedozwolone zmiany są odrzucane. Statusy są w pamięci aplikacji - po ponownym uruchomieniu Kambuz i tablica zaczynają od pustej listy.
+- Tablica zamówień pod adresem `/tablica` (np. http://localhost:8501/tablica) - ekran przy kasie, bez hasła i bez linku w kiosku: numery zamówień „W realizacji” i „Do odbioru” dużą czcionką, odświeżane co 5 s; zamówienia zrealizowane znikają.
 - Historia zamówień w pliku `dane/historia/zamowienia.jsonl`; numeracja i statystyki przetrwają ponowne uruchomienie.
 - Kwoty liczone dokładnie w groszach i wyświetlane w formacie „14,50 zł”.
 - Bieżące zamówienie przetrwa przeładowania strony w ramach jednej sesji przeglądarki.
@@ -228,7 +230,7 @@ pytest -k test_suma_koszyka         # jeden test
 pytest -v                           # lista testów z wynikami
 ```
 
-Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu, dodatki, fabryka), `test_personalizacja.py` (ceny z dodatkami), `test_zamowienia.py` (koszyk, rabaty, składanie zamówienia, powiadomienia), `test_obserwatorzy.py` (Kambuz, historia, statystyki), `test_tawerna.py` (stan sesji kiosku), `test_haslo.py` (hasło strony obsługi). Korzystają z prawdziwych `dane/menu.json` i `dane/rabaty.json`, więc zmiana danych może zmienić ich wyniki; historię zamówień zapisują do katalogu tymczasowego.
+Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu, dodatki, fabryka), `test_personalizacja.py` (ceny z dodatkami), `test_zamowienia.py` (koszyk, rabaty, składanie zamówienia, powiadomienia, statusy), `test_obserwatorzy.py` (Kambuz ze statusami, historia, statystyki), `test_tawerna.py` (stan sesji kiosku), `test_haslo.py` (hasło strony obsługi). Korzystają z prawdziwych `dane/menu.json` i `dane/rabaty.json`, więc zmiana danych może zmienić ich wyniki; historię zamówień zapisują do katalogu tymczasowego.
 
 Sprawdzenie stylu PEP 8 (narzędzie spoza `requirements.txt`, konfiguracja w `setup.cfg`: linie do 99 znaków, komentarze i docstringi do 72):
 
@@ -281,8 +283,8 @@ Bez ustawionego hasła strona obsługi pokazuje tę instrukcję, a kiosk działa
 ## Struktura projektu
 
 ```text
-app.py                    punkt wejścia Streamlit: strony kiosku i obsługi (bez widocznej nawigacji)
-app_pages/                strony: kiosk.py (klient), obsluga.py (/obsluga, hasło), wspolne.py
+app.py                    punkt wejścia Streamlit: kiosk, obsługa i tablica (bez widocznej nawigacji)
+app_pages/                strony: kiosk.py (klient), obsluga.py (/obsluga, hasło), tablica.py (/tablica), wspolne.py
 czarna_tawerna/           logika aplikacji (bez Streamlita)
   pieniadze.py            kwoty w groszach (int) i formatowanie „14,50 zł”
   menu/                   model menu i dodatków, wczytywanie z JSON, fabryka pozycji
@@ -324,7 +326,7 @@ Logika w pakiecie `czarna_tawerna` nie zależy od Streamlita - strony w `app_pag
 | Fabryka (fabryka prosta z rejestrem typów) | `menu/fabryka.py`, `zamowienia/katalog_rabatow.py` | tworzenie pozycji menu i rabatów na podstawie pola `typ` z pliku; nowe rodzaje przez `register()` |
 | Decorator | `personalizacja/produkt.py` | każdy dodatek to warstwa owijająca produkt i doliczająca swoją cenę; dowolne kombinacje i powtórzenia bez osobnych klas |
 | Strategy | `zamowienia/rabaty.py` | wymienne sposoby liczenia rabatu (rabat za kwotę, kod procentowy, kod kwotowy); zamówienie liczy kwotę do zapłaty bez sprawdzania rodzaju rabatu |
-| Observer | `zamowienia/zamowienie.py`, `obserwatorzy/` | zamówienie powiadamia o dodaniu i usunięciu pozycji, zmianie kodu i złożeniu; obserwatorzy: Kambuz, Dziennik pokładowy, Statystyki |
+| Observer | `zamowienia/zamowienie.py`, `obserwatorzy/` | zamówienie powiadamia o dodaniu i usunięciu pozycji, zmianie kodu, złożeniu i zmianie statusu; obserwatorzy: Kambuz (także dla tablicy zamówień), Dziennik pokładowy, Statystyki |
 
 ## Specyfikacja (Spec-Driven Development)
 

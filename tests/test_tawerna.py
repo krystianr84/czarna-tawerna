@@ -35,4 +35,4 @@ def test_po_zlozeniu_zaczyna_sie_nowe_puste_zamowienie(tawerna, zasoby):
     assert nowe.kod is None
     nowe.add(tawerna.make_product("espresso_kapitana"))
     assert tawerna.place_order(datetime(2026, 12, 6, 9, 20)).numer == "CT-2026-0002"
-    assert zasoby.kambuz.to_prepare() == [zlozone, nowe]  # ci sami obserwatorzy
+    assert zasoby.kambuz.active() == [zlozone, nowe]  # ci sami obserwatorzy

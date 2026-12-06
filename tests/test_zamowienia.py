@@ -7,7 +7,8 @@ from czarna_tawerna.personalizacja import compose
 from czarna_tawerna.pieniadze import format_pln, pln
 from czarna_tawerna.zamowienia import (AppliedDiscount, Cart, CodeAmountDiscount,
                                        CodePercentageDiscount, Order, OrderEvent,
-                                       OrderNumbering, OrderObserver, ThresholdDiscount)
+                                       OrderNumbering, OrderObserver, OrderStatus,
+                                       ThresholdDiscount)
 
 
 @pytest.fixture
@@ -168,3 +169,55 @@ def test_zamowienie_powiadamia_obserwatorow_o_zdarzeniach():
                                   OrderEvent.USUNIETO_POZYCJE, OrderEvent.DODANO_POZYCJE,
                                   OrderEvent.ZLOZONO]
     assert drugi.zdarzenia == pierwszy.zdarzenia[:-1]
+
+
+# --- statusy zamówienia (decyzja 2026-12-07) --------------------------
+
+def placed_order() -> Order:
+    zamowienie = order_for(20)
+    zamowienie.place(OrderNumbering(), datetime(2026, 12, 7, 9, 0))
+    return zamowienie
+
+
+def test_statusy_od_zlozenia_do_realizacji_z_cofnieciem():
+    zamowienie = order_for(20)
+    assert zamowienie.status is None
+    zamowienie.place(OrderNumbering(), datetime(2026, 12, 7, 9, 0))
+    assert zamowienie.status is OrderStatus.W_REALIZACJI
+    zamowienie.change_status(OrderStatus.DO_ODBIORU)
+    zamowienie.change_status(OrderStatus.W_REALIZACJI)  # pomyłka obsługi
+    assert zamowienie.status is OrderStatus.W_REALIZACJI
+    zamowienie.change_status(OrderStatus.DO_ODBIORU)
+    zamowienie.change_status(OrderStatus.ZREALIZOWANO)
+    assert zamowienie.status.value == "Zrealizowano"
+
+
+def test_niedozwolone_zmiany_statusu_odrzucone():
+    with pytest.raises(ValueError, match="tylko złożone"):
+        order_for(20).change_status(OrderStatus.DO_ODBIORU)
+    zamowienie = placed_order()
+    with pytest.raises(ValueError, match="„W realizacji” na „Zrealizowano”"):
+        zamowienie.change_status(OrderStatus.ZREALIZOWANO)  # przeskok
+    zamowienie.change_status(OrderStatus.DO_ODBIORU)
+    zamowienie.change_status(OrderStatus.ZREALIZOWANO)
+    for nowy in OrderStatus:
+        with pytest.raises(ValueError):
+            zamowienie.change_status(nowy)  # zrealizowane jest końcowe
+    assert zamowienie.status is OrderStatus.ZREALIZOWANO
+
+
+def test_zmiana_statusu_powiadamia_obserwatorow():
+    class Notes(OrderObserver):
+        def __init__(self):
+            self.statusy = []
+
+        def update(self, zamowienie, zdarzenie):
+            self.statusy.append((zdarzenie, zamowienie.status))
+
+    notatki = Notes()
+    zamowienie = placed_order()
+    zamowienie.add_observer(notatki)
+    zamowienie.change_status(OrderStatus.DO_ODBIORU)
+    with pytest.raises(ValueError):
+        zamowienie.change_status(OrderStatus.DO_ODBIORU)  # odrzucona - bez powiadomienia
+    assert notatki.statusy == [(OrderEvent.ZMIENIONO_STATUS, OrderStatus.DO_ODBIORU)]

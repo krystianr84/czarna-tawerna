@@ -5,11 +5,12 @@ from .koszyk import Cart, CartItem
 from .numeracja import OrderNumbering, parse_sequence
 from .rabaty import (CodeAmountDiscount, CodePercentageDiscount, DiscountStrategy, NoDiscount,
                      ThresholdDiscount)
-from .zamowienie import AppliedDiscount, Order, OrderEvent, OrderObserver
+from .zamowienie import (DOZWOLONE_PRZEJSCIA, AppliedDiscount, Order, OrderEvent, OrderObserver,
+                         OrderStatus)
 
 __all__ = [
-    "AppliedDiscount", "Cart", "CartItem", "CodeAmountDiscount", "CodePercentageDiscount",
-    "DiscountCatalog", "DiscountFactory", "DiscountStrategy", "NoDiscount", "Order",
-    "OrderEvent", "OrderNumbering", "OrderObserver", "ThresholdDiscount", "load_discounts",
-    "normalize_code", "parse_sequence",
+    "DOZWOLONE_PRZEJSCIA", "AppliedDiscount", "Cart", "CartItem", "CodeAmountDiscount",
+    "CodePercentageDiscount", "DiscountCatalog", "DiscountFactory", "DiscountStrategy",
+    "NoDiscount", "Order", "OrderEvent", "OrderNumbering", "OrderObserver", "OrderStatus",
+    "ThresholdDiscount", "load_discounts", "normalize_code", "parse_sequence",
 ]

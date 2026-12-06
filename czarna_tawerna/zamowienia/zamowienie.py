@@ -24,6 +24,24 @@ class OrderEvent(Enum):
     USUNIETO_POZYCJE = "usunięto pozycję"
     ZMIENIONO_KOD = "zmieniono kod rabatowy"
     ZLOZONO = "złożono zamówienie"
+    ZMIENIONO_STATUS = "zmieniono status zamówienia"
+
+
+class OrderStatus(Enum):
+    """Etap realizacji złożonego zamówienia."""
+
+    W_REALIZACJI = "W realizacji"
+    DO_ODBIORU = "Do odbioru"
+    ZREALIZOWANO = "Zrealizowano"
+
+
+# reguła zmiany statusu zapisana jako dane: status -> dozwolone nowe
+# statusy; cofnięcie z „Do odbioru” naprawia pomyłkę obsługi
+DOZWOLONE_PRZEJSCIA: dict[OrderStatus, frozenset[OrderStatus]] = {
+    OrderStatus.W_REALIZACJI: frozenset({OrderStatus.DO_ODBIORU}),
+    OrderStatus.DO_ODBIORU: frozenset({OrderStatus.ZREALIZOWANO, OrderStatus.W_REALIZACJI}),
+    OrderStatus.ZREALIZOWANO: frozenset(),
+}
 
 
 class OrderObserver(ABC):
@@ -48,6 +66,7 @@ class Order:
         self._obserwatorzy: list[OrderObserver] = []
         self.numer: str | None = None
         self.data_zlozenia: datetime | None = None
+        self.status: OrderStatus | None = None  # nadawany przy złożeniu
 
     # --- zawartość ----------------------------------------------------
 
@@ -122,7 +141,21 @@ class Order:
             raise ValueError("Nie można złożyć pustego zamówienia")
         self.numer = numeracja.next_number(chwila.year)
         self.data_zlozenia = chwila
+        self.status = OrderStatus.W_REALIZACJI
         self._notify(OrderEvent.ZLOZONO)
+
+    def change_status(self, nowy: OrderStatus) -> None:
+        """Zmienia status złożonego zamówienia o jeden dozwolony krok.
+
+        Nie zmienia pozycji ani kwot - tylko etap realizacji.
+        """
+        if self.status is None:
+            raise ValueError("Status ma tylko złożone zamówienie")
+        if nowy not in DOZWOLONE_PRZEJSCIA[self.status]:
+            raise ValueError(f"Zamówienie {self.numer}: nie można zmienić statusu "
+                             f"„{self.status.value}” na „{nowy.value}”")
+        self.status = nowy
+        self._notify(OrderEvent.ZMIENIONO_STATUS)
 
     def _check_open(self) -> None:
         if self.is_placed():

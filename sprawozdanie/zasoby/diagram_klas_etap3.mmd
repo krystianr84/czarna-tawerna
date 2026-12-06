@@ -4,6 +4,7 @@ classDiagram
     class Product { <<abstract>> }
     class DiscountStrategy { <<abstract>> }
     class OrderObserver { <<abstract>> }
+    class OrderStatus { <<enumeration>> }
     MenuItem <|-- Drink
     MenuItem <|-- Dish
     MenuItemFactory ..> MenuItem : tworzy
@@ -27,6 +28,7 @@ classDiagram
     DiscountCatalog o-- DiscountStrategy
     Order o-- OrderObserver : powiadamia
     Order ..> OrderNumbering
+    Order --> OrderStatus
     OrderObserver <|-- Galley
     OrderObserver <|-- Logbook
     OrderObserver <|-- SalesStats

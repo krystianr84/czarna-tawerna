@@ -691,12 +691,37 @@ class Order:
 
 class Galley(OrderObserver):
     def update(self, zamowienie: Order, zdarzenie: OrderEvent) -> None:
-        if zdarzenie is OrderEvent.ZLOZONO:
-            self._zamowienia.append(zamowienie)
+        with self._blokada:
+            if zdarzenie is OrderEvent.ZLOZONO:
+                self._zamowienia.append(zamowienie)
+            elif (zdarzenie is OrderEvent.ZMIENIONO_STATUS
+                  and zamowienie.status is OrderStatus.ZREALIZOWANO
+                  and zamowienie in self._zamowienia):
+                self._zamowienia.remove(zamowienie)
+'''
+
+LISTING_STATUSOW = '''
+DOZWOLONE_PRZEJSCIA: dict[OrderStatus, frozenset[OrderStatus]] = {
+    OrderStatus.W_REALIZACJI: frozenset({OrderStatus.DO_ODBIORU}),
+    OrderStatus.DO_ODBIORU: frozenset({OrderStatus.ZREALIZOWANO,
+                                       OrderStatus.W_REALIZACJI}),
+    OrderStatus.ZREALIZOWANO: frozenset(),
+}
+
+
+class Order:
+    def change_status(self, nowy: OrderStatus) -> None:
+        if self.status is None:
+            raise ValueError("Status ma tylko złożone zamówienie")
+        if nowy not in DOZWOLONE_PRZEJSCIA[self.status]:
+            raise ValueError(f"Zamówienie {self.numer}: nie można zmienić "
+                             f"statusu „{self.status.value}” na „{nowy.value}”")
+        self.status = nowy
+        self._notify(OrderEvent.ZMIENIONO_STATUS)
 '''
 
 LISTING_HISTORII = '''
-{"numer": "CT-2026-0002", "data": "2026-12-06T23:50:02",
+{"numer": "CT-2026-0002", "data": "2026-12-07T00:30:34",
  "pozycje": [{"id": "grog_bosmana", "nazwa": "Grog Bosmana",
               "opis": "Grog Bosmana + 2× Miód",
               "dodatki": [{"id": "miod", "nazwa": "Miód", "sztuk": 2}],
@@ -726,8 +751,9 @@ def rozdzial_3(doc):
                 "naliczyć rabaty, złożyć zamówienie z numerem, datą i godziną oraz przekazać je kuchni, "
                 "dziennikowi i statystykom sprzedaży. W kodzie pracują teraz wszystkie cztery wzorce "
                 "przyjęte przez zespół: Fabryka (z etapu 2, teraz także dla rabatów), Dekorator, "
-                "Strategia i Obserwator. Interfejs dostał drugą stronę - stronę obsługi z hasłem, "
-                "na której pracownik widzi Kambuz i Statystyki (punkt 3.6).")
+                "Strategia i Obserwator. Interfejs dostał dwie nowe strony: stronę obsługi z hasłem, "
+                "na której pracownik widzi Kambuz i Statystyki oraz zmienia status zamówień, i tablicę "
+                "zamówień przy kasie, na której klient widzi, czy jego zamówienie jest gotowe (punkt 3.6).")
 
     # --- 3.1 ---------------------------------------------------------------------
     doc.add_heading("3.1. Diagram klas", level=2)
@@ -854,26 +880,45 @@ def rozdzial_3(doc):
         ("DODANO_POZYCJE", "add() - klient dodał produkt do koszyka"),
         ("USUNIETO_POZYCJE", "remove() - klient usunął wpis z koszyka"),
         ("ZMIENIONO_KOD", "set_code(), remove_code() - klient podał albo usunął kod rabatowy"),
-        ("ZLOZONO", "place() - zamówienie dostało numer, datę i godzinę"),
+        ("ZLOZONO", "place() - zamówienie dostało numer, datę, godzinę i status „W realizacji”"),
+        ("ZMIENIONO_STATUS", "change_status() - obsługa zmieniła status złożonego zamówienia"),
     ], [4.5, 12.5], pogrubiona_kolumna=0)
     podpis_tabeli(doc, "Tabela 3.4. Obserwatorzy i ich zadania")
     tabela(doc, [
-        ("Obserwator", "Co robi po zdarzeniu ZLOZONO", "Gdzie widać efekt"),
-        ("Galley (Kambuz)", "dopisuje zamówienie do listy do przygotowania, od najstarszego",
-         "zakładka „Kambuz” na stronie obsługi (rys. 3.8)"),
+        ("Obserwator", "Co robi po zdarzeniu", "Gdzie widać efekt"),
+        ("Galley (Kambuz)", "ZLOZONO: dopisuje zamówienie do listy, od najstarszego; ZMIENIONO_STATUS "
+                            "na „Zrealizowano”: usuwa je z listy",
+         "zakładka „Kambuz” na stronie obsługi (rys. 3.8) i tablica zamówień (rys. 3.9)"),
         ("Logbook (dziennik pokładowy)", "dopisuje zamówienie jako wiersz JSON do pliku "
-                                          "dane/historia/zamowienia.jsonl", "plik historii (listing 3.5)"),
+                                          "dane/historia/zamowienia.jsonl (ZLOZONO)", "plik historii (listing 3.6)"),
         ("SalesStats (statystyki)", "zwiększa liczbę zamówień, utarg, sumę rabatów i liczniki pozycji "
-                                    "i dodatków", "zakładka „Statystyki” (rys. 3.9)"),
+                                    "i dodatków (ZLOZONO)", "zakładka „Statystyki” (rys. 3.10)"),
     ], [3.8, 7.7, 5.5], pogrubiona_kolumna=0)
-    akapit(doc, "Obserwatorzy otrzymują wszystkie zdarzenia, a każdy sam decyduje, na które reaguje - obecni "
-                "trzej reagują tylko na złożenie zamówienia. Wszyscy są wspólni dla wszystkich kiosków "
+    akapit(doc, "Obserwatorzy otrzymują wszystkie zdarzenia, a każdy sam decyduje, na które reaguje - dziennik "
+                "i statystyki tylko na złożenie zamówienia, Kambuz także na zmianę statusu. Wszyscy są wspólni dla wszystkich kiosków "
                 "(jeden obiekt `SharedResources` na aplikację), więc kuchnia widzi zamówienia z każdego "
                 "kiosku. Po ponownym uruchomieniu aplikacji statystyki i numeracja odtwarzają się "
                 "z pliku historii - dziennik i statystyki używają tego samego formatu rekordu "
                 "(`order_record()`).")
     listing(doc, LISTING_OBSERWATORA,
             "Listing 3.4. Powiadamianie obserwatorów i obserwator Kambuz (fragmenty)")
+    akapit(doc, "**Statusy zamówienia.** Złożone zamówienie ma status „W realizacji”. Obsługa zmienia go "
+                "w Kambuzie przyciskami na „Do odbioru”, a po wydaniu na „Zrealizowano”; z „Do odbioru” "
+                "można wrócić do „W realizacji”, gdy pracownik kliknie przez pomyłkę. Statusy to typ "
+                "wyliczeniowy `OrderStatus`, a dozwolone przejścia zapisano jako dane - słownik "
+                "`DOZWOLONE_PRZEJSCIA` (listing 3.5). Metoda `change_status()` odrzuca zmianę zamówienia "
+                "niezłożonego, przeskok statusu i każdą zmianę po „Zrealizowano” (`ValueError`), "
+                "a po udanej zmianie powiadamia obserwatorów zdarzeniem `ZMIENIONO_STATUS`. Zmiana statusu "
+                "nie narusza zasady, że złożonego zamówienia nie można zmieniać - pozycje, kwoty i kod "
+                "zostają takie same.")
+    listing(doc, LISTING_STATUSOW,
+            "Listing 3.5. Dozwolone przejścia i zmiana statusu (zamowienia/zamowienie.py, fragment)")
+    akapit(doc, "Kambuz reaguje na `ZMIENIONO_STATUS` tak samo bez względu na to, kto zmienił status: "
+                "zamówienie zrealizowane usuwa z listy (listing 3.4). Tablica zamówień przy kasie nie jest "
+                "osobnym obserwatorem - czyta tę samą listę z Kambuza i dzieli ją na kolumny metodą "
+                "`with_status()`, więc kuchnia i tablica nie mogą pokazać różnych stanów. Statusy są "
+                "przechowywane tylko w pamięci aplikacji; po ponownym uruchomieniu Kambuz i tablica są "
+                "puste, a historia i statystyki zostają w pliku.")
     akapit(doc, "**Nowy obserwator** (np. drukarka paragonów) to nowa podklasa `OrderObserver` z metodą "
                 "`update()` i dopisanie jej obiektu do zasobów wspólnych: pole w `SharedResources`, "
                 "utworzenie w `open_tavern()` i pozycja na liście `observers()`. Klasa `Order` się nie "
@@ -933,6 +978,19 @@ def rozdzial_3(doc):
          "jednej obsłudze"),
         ("Hasło zapisane tylko jako skrót PBKDF2 w pliku konfiguracji (st.secrets)",
          "hasła nie ma w kodzie ani w repozytorium; skrót z solą", "hasło otwartym tekstem w kodzie"),
+        ("Trzy statusy jako typ wyliczeniowy ze słownikiem dozwolonych przejść; cofnięcie o jeden krok",
+         "tyle potrzebuje kuchnia i klient przy kasie; reguła zapisana jako dane, bez łańcucha if; "
+         "cofnięcie naprawia pomyłkę obsługi", "pięć statusów z opłaceniem i anulowaniem - płatności są "
+                                               "poza kioskiem; wzorzec State - spoza czterech wzorców "
+                                               "przyjętych przez zespół i za ciężki na trzy statusy; "
+                                               "dowolna zmiana statusu bez reguł"),
+        ("Tablica zamówień jako osobna strona bez hasła, czytająca listę z Kambuza",
+         "pokazuje tylko numery, więc nie ma czego chronić; jedna lista dla kuchni i tablicy",
+         "osobny obserwator tablicy - druga lista tych samych zamówień mogłaby się rozjechać "
+         "z kuchnią; tablica jako zakładka kiosku"),
+        ("Statusy tylko w pamięci aplikacji",
+         "restart zdarza się rzadko, a kod zostaje prosty; historia i statystyki są w pliku",
+         "zapis zmian statusu w historii i odtwarzanie Kambuza po restarcie - więcej kodu i testów"),
     ], [4.4, 6.1, 6.5], pogrubiona_kolumna=0)
 
     # --- 3.6 ---------------------------------------------------------------------
@@ -954,25 +1012,34 @@ def rozdzial_3(doc):
                 "hasła obsługi. W archiwum z projektem jest już plik z jego skrótem "
                 "(`.streamlit/secrets.toml`), więc nic nie trzeba konfigurować.")
     akapit(doc, f"**Hasło do sprawdzenia projektu: {HASLO_OBSLUGI}**")
-    akapit(doc, "Rysunki 3.8 i 3.9 pokazują stan po dwóch zamówieniach złożonych w kiosku: Kambuz z listą "
-                "zamówień do przygotowania i Statystyki sprzedaży. Obie zakładki odświeżają się co 10 sekund.")
+    akapit(doc, "Rysunek 3.8 przedstawia Kambuz po dwóch zamówieniach złożonych w kiosku: pierwsze "
+                "obsługa oznaczyła jako „Do odbioru”, drugie jest „W realizacji”. Przy każdym zamówieniu są "
+                "przyciski dozwolonych zmian statusu. Kambuz i Statystyki odświeżają się co 10 sekund.")
     rysunki_obok(doc, [
         ("zrzut_zlozone.png", 4.0, "Rys. 3.7. Złożone zamówienie"),
         ("zrzut_kambuz.png", 11.5, "Rys. 3.8. Strona obsługi - Kambuz (obserwator Galley)"),
     ])
-    rysunek(doc, "zrzut_statystyki.png", 15.0, "Rys. 3.9. Strona obsługi - Statystyki (obserwator SalesStats)")
+    akapit(doc, "Rysunek 3.9 przedstawia tablicę zamówień przy kasie w tej samej chwili. Tablica jest pod "
+                "adresem `/tablica` (lokalnie http://localhost:8501/tablica), nie wymaga hasła i odświeża "
+                "się co 5 sekund. Pokazuje tylko numery - bez cen i zawartości zamówień; po kliknięciu "
+                "„Zrealizowano” w Kambuzie numer znika z tablicy. Rysunek 3.10 przedstawia Statystyki "
+                "sprzedaży po tych dwóch zamówieniach.")
+    rysunek(doc, "zrzut_tablica.png", 14.0, "Rys. 3.9. Tablica zamówień przy kasie")
+    rysunek(doc, "zrzut_statystyki.png", 15.0, "Rys. 3.10. Strona obsługi - Statystyki (obserwator SalesStats)")
     akapit(doc, "Trzeci obserwator zapisuje każde zamówienie w pliku `dane/historia/zamowienia.jsonl`, "
-                "po jednym wierszu JSON na zamówienie. Listing 3.5 przedstawia drugi wiersz tego pliku "
+                "po jednym wierszu JSON na zamówienie. Listing 3.6 przedstawia drugi wiersz tego pliku "
                 "(sformatowany dla czytelności). Kwoty są w groszach.")
-    listing(doc, LISTING_HISTORII, "Listing 3.5. Wiersz historii zamówień (obserwator Logbook)")
-    akapit(doc, "Rysunek 3.10 przedstawia wynik testów jednostkowych. Projekt ma 34 testy w sześciu plikach, "
+    listing(doc, LISTING_HISTORII, "Listing 3.6. Wiersz historii zamówień (obserwator Logbook)")
+    akapit(doc, "Rysunek 3.11 przedstawia wynik testów jednostkowych. Projekt ma 40 testów w sześciu plikach, "
                 "wszystkie przechodzą. Nowe testy sprawdzają m.in. ceny z jednym i z kilkoma dodatkami "
                 "(także powtórzonymi), odrzucenie dodatku z innej grupy i szóstej sztuki, kwotę po każdym "
                 "rabacie i po ich połączeniu, błędny kod, kwotę do zapłaty nie mniejszą niż zero, złożenie "
                 "zamówienia (numer, data, brak zmian po złożeniu), odrzucenie pustego zamówienia, "
-                "powiadamianie obserwatorów o zdarzeniach, zapis historii z odtworzeniem statystyk "
+                "powiadamianie obserwatorów o zdarzeniach, zmiany statusu (dozwolone przejścia, cofnięcie, "
+                "odrzucenie przeskoku i zmian po realizacji) i znikanie zrealizowanych zamówień z Kambuza, "
+                "zapis historii z odtworzeniem statystyk "
                 "i numeracji oraz hasło strony obsługi.")
-    rysunek(doc, "zrzut_pytest_etap3.png", 17.0, "Rys. 3.10. Wynik testów jednostkowych (pytest -v)")
+    rysunek(doc, "zrzut_pytest_etap3.png", 17.0, "Rys. 3.11. Wynik testów jednostkowych (pytest -v)")
 
 
 def main():
