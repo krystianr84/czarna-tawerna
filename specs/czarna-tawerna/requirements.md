@@ -4,7 +4,7 @@ Specyfikacja prowadzona metodą Spec-Driven Development: **wymagania** (ten plik
 
 Status: ustalenia z etapów 1-3. Instrukcja etapu 4 nie została jeszcze opublikowana, więc wymagania będą uzupełniane. Przypisanie wymagań do etapów - w sekcji „Wymagania etapów”.
 
-**Stan kodu (2026-12-06):** projekt zawiera zakres etapu 2 (W1, W4, W9.1-9.3, W9.5-9.7); wymagania etapu 3 (W3, W5, W6.1-6.6, W7.1-7.7, W9.8-9.11) są w trakcie realizacji. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
+**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4); 31 testów. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
 
 ## Notacja EARS
 

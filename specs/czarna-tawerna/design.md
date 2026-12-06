@@ -191,25 +191,28 @@ classDiagram
         update(zamowienie, zdarzenie)*
     }
     class Order {
-        koszyk: Cart
+        pozycje: tuple
+        kod: DiscountStrategy | None
         numer: str | None
         data_zlozenia: datetime | None
         add(produkt, ilosc) CartItem
         remove(wpis)
         set_code(strategia)
         remove_code()
+        is_empty() bool
         total() int
         applied_discounts() list
         discount() int
         amount_due() int
         is_placed() bool
-        place(numer, chwila)
+        place(numeracja, chwila)
         add_observer(obserwator)
         remove_observer(obserwator)
     }
     Order *-- Cart
     Order o-- DiscountStrategy : rabat za kwotę, kod
     Order o-- OrderObserver : powiadamia
+    Order ..> OrderNumbering : numer przy złożeniu
     Order ..> OrderEvent
     Order ..> AppliedDiscount
     class OrderNumbering {
@@ -218,7 +221,8 @@ classDiagram
 ```
 
 - `CartItem` trzyma teraz `produkt: Product` zamiast `pozycja: MenuItem` (W3.8); `value() = produkt.price() * ilosc`. `Cart` się nie zmienia (poza typem w `add`).
-- `Order` to **bieżące** zamówienie - istnieje od początku sesji i ma w sobie koszyk (W6.1). Zmiany koszyka idą przez `Order.add()` / `Order.remove()`, żeby zamówienie mogło powiadomić obserwatorów i odrzucić zmianę po złożeniu.
+- `Order` to **bieżące** zamówienie - istnieje od początku sesji i ma w sobie prywatny koszyk (W6.1). Na zewnątrz pokazuje tylko krotkę `pozycje`; zmiany idą przez `Order.add()` / `Order.remove()`, żeby zamówienie mogło powiadomić obserwatorów i odrzucić zmianę po złożeniu. `kod` to strategia kodu albo `None`, gdy klient nie podał kodu.
+- `Order.place(numeracja, chwila)` najpierw sprawdza, czy zamówienie nie jest puste ani już złożone, i dopiero potem pobiera numer - błędna próba nie zużywa numeru.
 - `OrderNumbering(ostatni=0)` - `next_number(rok)` zwraca `CT-{rok}-{n:04d}` z licznikiem, który się nie zeruje (W6.2-6.3); przy 10000. zamówieniu numer po prostu ma pięć cyfr. Licznik chroni `threading.Lock`, bo kioski (sesje Streamlita) działają w osobnych wątkach.
 
 ## Wzorce projektowe
@@ -244,13 +248,13 @@ Stosujemy tylko cztery wzorce (N3). W etapie 3 w kodzie są wszystkie cztery.
 ### Strategy - rabaty (W5)
 
 - **Problem:** rabaty liczy się różnie (procent, stała kwota, procent od progu), a lista rodzajów ma rosnąć bez zmian w kodzie zamówienia.
-- **Rozwiązanie:** `DiscountStrategy` z metodą `discount(kwota) -> int` (kwota rabatu w groszach); każda podklasa liczy rabat po swojemu. `Order` trzyma dwie strategie: `rabat_za_kwote` (z katalogu, zawsze `ThresholdDiscount`, która poniżej progu zwraca 0) i `kod` (domyślnie `NoDiscount`).
+- **Rozwiązanie:** `DiscountStrategy` z metodą `discount(kwota) -> int` (kwota rabatu w groszach); każda podklasa liczy rabat po swojemu. `Order` trzyma dwie strategie: `rabat_za_kwote` (z katalogu, zawsze `ThresholdDiscount`, która poniżej progu zwraca 0) i `kod` (`None`, gdy brak kodu - przy liczeniu zastępuje go `NoDiscount`).
 - **Liczenie kwoty do zapłaty (W5.7-5.8, W5.10)** - bez sprawdzania rodzaju rabatu:
 
   ```python
   def applied_discounts(self) -> list[AppliedDiscount]:
       kwota, wynik = self.total(), []
-      for strategia in (self._rabat_za_kwote, self._kod):  # stała kolejność
+      for strategia in (self._rabat_za_kwote, self._kod or NoDiscount()):  # stała kolejność
           rabat = min(strategia.discount(kwota), kwota)      # nie poniżej 0 zł
           if rabat:
               wynik.append(AppliedDiscount(strategia.description, rabat))
@@ -312,7 +316,7 @@ classDiagram
 - `open_tavern(katalog_danych: Path, katalog_historii: Path) -> SharedResources` - wczytuje menu i rabaty, otwiera dziennik, odtwarza statystyki i numerację z historii. `app.py` woła ją raz, w funkcji z `@st.cache_resource` - wtedy wszystkie kioski (sesje) dzielą kuchnię, historię i statystyki (W7.7). Testy wołają ją z `tmp_path` jako katalogiem historii (N12).
 - `Tavern(zasoby)` żyje w `st.session_state` (jedna na sesję, W9.2); trzyma bieżące `Order`.
 - `make_product(id_pozycji, dodatki: Mapping[str, int])` - produkt z wyboru klienta (`id dodatku → liczba sztuk`, zera pomijane); UI używa go do ceny na żywo (W9.8). `add_to_cart` robi to samo i dodaje produkt do zamówienia.
-- `place_order(chwila=None)` - `chwila` domyślnie `datetime.now()` (parametr dla testów); nadaje numer z `numeracja`, woła `Order.place()`, zaczyna nowe zamówienie i zwraca złożone.
+- `place_order(chwila=None)` - `chwila` domyślnie `datetime.now()` (parametr dla testów); woła `Order.place(zasoby.numeracja, chwila)`, zaczyna nowe zamówienie i zwraca złożone.
 
 ## Przepływ: od wyboru do obserwatorów
 
@@ -341,7 +345,7 @@ sequenceDiagram
     UI->>O: total(), applied_discounts(), amount_due()
     Klient->>UI: „Zamawiam”
     UI->>T: place_order()
-    T->>O: place("CT-2026-0001", chwila)
+    T->>O: place(numeracja, chwila) - numer CT-2026-0001
     O->>K: update(O, ZLOZONO) - dopisuje do listy
     O->>D: update(O, ZLOZONO) - dopisuje wiersz do pliku
     O->>S: update(O, ZLOZONO) - aktualizuje liczniki
@@ -437,14 +441,15 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 
 - pytest, testy w `tests/` - po jednym pliku na pakiet: `test_menu.py`, `test_personalizacja.py` (nowy), `test_zamowienia.py`, `test_obserwatorzy.py` (nowy), `test_tawerna.py`.
 - Fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`), `zasoby` (`open_tavern` z historią w `tmp_path`) i `tawerna`.
-- Etap 2 zostawił 12 testów; etap 3 dodaje około 16 (razem około 28, wymagane co najmniej 14 - N6):
+- Etap 2 zostawił 12 testów; etap 3 dodaje 19 (razem 31, wymagane co najmniej 14 - N6):
 
   | Plik | Nowe testy |
   |---|---|
   | `test_personalizacja.py` | cena z jednym dodatkiem; z kilkoma różnymi i powtórzonymi naraz (+ opis „2× …”); dodatek z innej grupy odrzucony; szósta sztuka odrzucona |
-  | `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod nie zmienia rabatów; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
+  | `test_menu.py` | dodatki z grupy kategorii lub pozycji (nadpisanie dla owsianki) |
+| `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod w katalogu; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
   | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii |
-  | `test_tawerna.py` | po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
+  | `test_tawerna.py` | błędny kod nie zmienia rabatów zamówienia; po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
 
 - Testy sprawdzają konkretne kwoty w groszach i konkretne numery (N6); daty podawane jawnie (`chwila`), żeby wynik nie zależał od zegara.
 - Styl PEP 8: `pycodestyle czarna_tawerna app.py tests`.

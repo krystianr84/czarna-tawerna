@@ -54,3 +54,15 @@ def test_nowa_kategoria_i_danie_wymagaja_tylko_zmiany_pliku_menu(tmp_path):
     menu = load_menu(plik)
     assert [k.nazwa for k in menu.kategorie] == ["Zupy z kotła"]
     assert menu.item("zupa_rybna").price() == 1800
+
+
+def test_dodatki_z_grupy_kategorii_lub_pozycji(menu):
+    latte, tost = menu.item("latte_bosmana"), menu.item("tost_kartografa")
+    owsianka = menu.item("owsianka_majtka")  # prowiant, ale dodatki słodkie
+    assert len(menu.dodatki) == 20
+    assert (latte.grupa_dodatkow, tost.grupa_dodatkow, owsianka.grupa_dodatkow) == (
+        "napoje", "wytrawne", "slodkie")
+    assert len(menu.add_ons_for(latte)) == 7
+    assert "Łosoś" in [d.nazwa for d in menu.add_ons_for(tost)]
+    assert "Kulka lodów" in [d.nazwa for d in menu.add_ons_for(owsianka)]
+    assert menu.add_on("shot_espresso").cena == 400

@@ -19,6 +19,8 @@ class MenuItem(ABC):
     cena: int  # w groszach
     kategoria_id: str
     oznaczenia: frozenset[str] = frozenset()
+    # grupa dodatków: „napoje”, „wytrawne”, „slodkie”; None - brak
+    grupa_dodatkow: str | None = None
 
     @abstractmethod
     def kind(self) -> str:
@@ -41,6 +43,19 @@ class Dish(MenuItem):
         return "danie"
 
 
+@dataclass(frozen=True)
+class AddOn:
+    """Dodatek („łup”) dokładany do pozycji z tej samej grupy.
+
+    Niezmienny, więc może być kluczem słownika (liczba sztuk).
+    """
+
+    id: str
+    nazwa: str
+    cena: int  # w groszach
+    grupa: str
+
+
 @dataclass
 class Category:
     id: str
@@ -51,6 +66,7 @@ class Category:
 @dataclass
 class Menu:
     kategorie: list[Category] = field(default_factory=list)
+    dodatki: list[AddOn] = field(default_factory=list)
 
     def all_items(self) -> list[MenuItem]:
         return [p for k in self.kategorie for p in k.pozycje]
@@ -60,3 +76,13 @@ class Menu:
             if p.id == id_pozycji:
                 return p
         raise KeyError(f"Brak pozycji o id {id_pozycji!r}")
+
+    def add_on(self, id_dodatku: str) -> AddOn:
+        for d in self.dodatki:
+            if d.id == id_dodatku:
+                return d
+        raise KeyError(f"Brak dodatku o id {id_dodatku!r}")
+
+    def add_ons_for(self, pozycja: MenuItem) -> list[AddOn]:
+        """Dodatki z grupy pozycji (pusta lista, gdy ich nie ma)."""
+        return [d for d in self.dodatki if d.grupa == pozycja.grupa_dodatkow]

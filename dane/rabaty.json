@@ -1,0 +1,7 @@
+{
+  "rabat_za_kwote": {"typ": "prog", "prog": 150, "procent": 10},
+  "kody": [
+    {"typ": "kod_procentowy", "kod": "AHOJ15", "procent": 15},
+    {"typ": "kod_kwotowy", "kod": "SKARB10", "kwota": 10}
+  ]
+}

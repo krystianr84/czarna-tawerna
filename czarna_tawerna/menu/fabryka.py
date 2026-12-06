@@ -21,6 +21,7 @@ def _common_fields(dane: dict[str, Any], kategoria_id: str) -> dict[str, Any]:
         "cena": pln(dane["cena"]),
         "kategoria_id": kategoria_id,
         "oznaczenia": frozenset(dane.get("oznaczenia", [])),
+        "grupa_dodatkow": dane.get("dodatki"),
     }
 
 

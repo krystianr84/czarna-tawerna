@@ -119,34 +119,34 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 
 ### Rola 1 - Menu (Wiktor Purgał)
 
-- [ ] 9.5 `AddOn` (`id`, `nazwa`, `cena`, `grupa`), pole `MenuItem.grupa_dodatkow`, `Menu.dodatki`, `Menu.add_on()`, `Menu.add_ons_for()` - _W3.1-3.3_
-- [ ] 9.6 `dane/menu.json`: lista `dodatki` (20 dodatków w trzech grupach), pole `dodatki` w kategoriach, nadpisanie dla Owsianki Majtka i Rogalika Sternika; `load_menu()` ustala grupę pozycji (kategoria albo pozycja) - _W3.1, W3.2, W1.7_
-- [ ] 9.7 `dane/rabaty.json` (rabat za kwotę, kody `AHOJ15`, `SKARB10`), `DiscountFactory` z rejestrem typów (`prog`, `kod_procentowy`, `kod_kwotowy`), `load_discounts()` i `DiscountCatalog.code()` (normalizacja kodu, `ValueError` dla nieznanego) - _W5.2, W5.4, W5.6_
-- [ ] 9.8 Testy menu po zmianach (dodatki z grupy pozycji, nadpisanie grupy) - _N6_
+- [x] 9.5 `AddOn` (`id`, `nazwa`, `cena`, `grupa`), pole `MenuItem.grupa_dodatkow`, `Menu.dodatki`, `Menu.add_on()`, `Menu.add_ons_for()` - _W3.1-3.3_
+- [x] 9.6 `dane/menu.json`: lista `dodatki` (20 dodatków w trzech grupach), pole `dodatki` w kategoriach, nadpisanie dla Owsianki Majtka i Rogalika Sternika; `load_menu()` ustala grupę pozycji (kategoria albo pozycja) - _W3.1, W3.2, W1.7_
+- [x] 9.7 `dane/rabaty.json` (rabat za kwotę, kody `AHOJ15`, `SKARB10`), `DiscountFactory` z rejestrem typów (`prog`, `kod_procentowy`, `kod_kwotowy`), `load_discounts()` i `DiscountCatalog.code()` (normalizacja kodu, `ValueError` dla nieznanego) - _W5.2, W5.4, W5.6_
+- [x] 9.8 Testy menu po zmianach (dodatki z grupy pozycji, nadpisanie grupy) - _N6_
 
 ### Rola 2 - Personalizacja (Dariusz Lorenz)
 
-- [ ] 9.9 Pakiet `personalizacja`: `Product` (ABC, `description()`, `add_on_counts()`), `BaseProduct`, `AddOnDecorator` (walidacja grupy i limitu 5 sztuk), `compose()` - _W3.4-3.8_
-- [ ] 9.10 Testy `tests/test_personalizacja.py`: cena z jednym dodatkiem, z kilkoma i powtórzonymi naraz (z opisem), dodatek z innej grupy, szósta sztuka - _N6_
+- [x] 9.9 Pakiet `personalizacja`: `Product` (ABC, `description()`, `add_on_counts()`), `BaseProduct`, `AddOnDecorator` (walidacja grupy i limitu 5 sztuk), `compose()` - _W3.4-3.8_
+- [x] 9.10 Testy `tests/test_personalizacja.py`: cena z jednym dodatkiem, z kilkoma i powtórzonymi naraz (z opisem), dodatek z innej grupy, szósta sztuka - _N6_
 
 ### Rola 3 - Zamówienia (Katarzyna Pater)
 
-- [ ] 9.11 `CartItem.produkt: Product` zamiast `pozycja: MenuItem`; dostosowanie testów koszyka - _W4.4, W3.8_
-- [ ] 9.12 `DiscountStrategy`, `NoDiscount`, `ThresholdDiscount`, `CodePercentageDiscount`, `CodeAmountDiscount` (Strategy, zaokrąglanie w dół do grosza) - _W5.1, W5.3, W5.10, N5_
-- [ ] 9.13 `Order`: koszyk, rabat za kwotę i kod, `applied_discounts()` bez `if` na rodzaj, `amount_due()` nie poniżej 0, `place(numer, chwila)`, blokada zmian po złożeniu - _W5.5, W5.7-5.9, W6.1-6.5_
-- [ ] 9.14 Observer - podmiot: `OrderEvent`, `OrderObserver` (ABC), `add_observer()`, `remove_observer()`, powiadamianie przy `add`, `remove`, `set_code`, `remove_code`, `place` - _W7.1, W7.2_
-- [ ] 9.15 `OrderNumbering` (`CT-RRRR-NNNN`, licznik bez zerowania, `threading.Lock`) - _W6.2, W6.3_
-- [ ] 9.16 Testy `tests/test_zamowienia.py`: każdy rodzaj rabatu, próg poniżej i od 150 zł, łączenie (160 zł → 122,40 zł), błędny kod, kwota nie poniżej 0, złożenie (numer, data), pusty koszyk, zmiana po złożeniu, powiadamianie obserwatora testowego - _N6_
+- [x] 9.11 `CartItem.produkt: Product` zamiast `pozycja: MenuItem`; dostosowanie testów koszyka - _W4.4, W3.8_
+- [x] 9.12 `DiscountStrategy`, `NoDiscount`, `ThresholdDiscount`, `CodePercentageDiscount`, `CodeAmountDiscount` (Strategy, zaokrąglanie w dół do grosza) - _W5.1, W5.3, W5.10, N5_
+- [x] 9.13 `Order`: koszyk, rabat za kwotę i kod, `applied_discounts()` bez `if` na rodzaj, `amount_due()` nie poniżej 0, `place(numer, chwila)`, blokada zmian po złożeniu - _W5.5, W5.7-5.9, W6.1-6.5_
+- [x] 9.14 Observer - podmiot: `OrderEvent`, `OrderObserver` (ABC), `add_observer()`, `remove_observer()`, powiadamianie przy `add`, `remove`, `set_code`, `remove_code`, `place` - _W7.1, W7.2_
+- [x] 9.15 `OrderNumbering` (`CT-RRRR-NNNN`, licznik bez zerowania, `threading.Lock`) - _W6.2, W6.3_
+- [x] 9.16 Testy `tests/test_zamowienia.py`: każdy rodzaj rabatu, próg poniżej i od 150 zł, łączenie (160 zł → 122,40 zł), błędny kod, kwota nie poniżej 0, złożenie (numer, data), pusty koszyk, zmiana po złożeniu, powiadamianie obserwatora testowego - _N6_
 
 ### Rola 4 - Interfejs i integracja (Krystian Rutkowski)
 
-- [ ] 9.17 Pakiet `obserwatorzy`: `Galley` (Kambuz), `Logbook` (Dziennik pokładowy, `dane/historia/zamowienia.jsonl`, `records()`, `last_sequence()`), `SalesStats` (`from_records()`), `order_record()` - _W7.3-7.6, N12_
-- [ ] 9.18 `SharedResources` i `open_tavern()`; `Tavern(zasoby)` z bieżącym `Order`: `make_product()`, `add_to_cart(…, dodatki)`, `remove_from_cart()`, `apply_code()`, `remove_code()`, `place_order()` z nowym zamówieniem i tymi samymi obserwatorami - _W6.6, W7.7, W9.2_
-- [ ] 9.19 `dane/historia/` w `.gitignore`; testy zapisują historię do `tmp_path` - _N7, N12_
-- [ ] 9.20 `app.py`: okno „Dobierz łupy” (`st.dialog`, cena na żywo), koszyk z dodatkami, pole kodu, podsumowanie rabatów, „Zamawiam” nieaktywny przy pustym koszyku, komunikat z numerem i datą; zasoby przez `st.cache_resource` - _W0, W9.8-9.10_
-- [ ] 9.21 Zakładki „Kambuz” i „Statystyki” - _W7.3, W7.5, W9.11_
-- [ ] 9.22 Testy `tests/test_obserwatorzy.py` (Kambuz, Dziennik do pliku, statystyki i numeracja po ponownym otwarciu) i `tests/test_tawerna.py` (nowe zamówienie po złożeniu) - _N6_
-- [ ] 9.23 Wszystkie testy przechodzą (co najmniej 14), `pycodestyle` bez uwag; aktualizacja `README.md` (wzorce, struktura, dane) i `CLAUDE.md`; poczekalnia: usunąć z `POCZEKALNIA.md` przeniesione elementy - _N6, N9, N10_
+- [x] 9.17 Pakiet `obserwatorzy`: `Galley` (Kambuz), `Logbook` (Dziennik pokładowy, `dane/historia/zamowienia.jsonl`, `records()`, `last_sequence()`), `SalesStats` (`from_records()`), `order_record()` - _W7.3-7.6, N12_
+- [x] 9.18 `SharedResources` i `open_tavern()`; `Tavern(zasoby)` z bieżącym `Order`: `make_product()`, `add_to_cart(…, dodatki)`, `remove_from_cart()`, `apply_code()`, `remove_code()`, `place_order()` z nowym zamówieniem i tymi samymi obserwatorami - _W6.6, W7.7, W9.2_
+- [x] 9.19 `dane/historia/` w `.gitignore`; testy zapisują historię do `tmp_path` - _N7, N12_
+- [x] 9.20 `app.py` (sprawdzone na żywo w Edge 2026-12-06): okno „Dobierz łupy” (`st.dialog`, cena na żywo), koszyk z dodatkami, pole kodu, podsumowanie rabatów, „Zamawiam” nieaktywny przy pustym koszyku, komunikat z numerem i datą; zasoby przez `st.cache_resource` - _W0, W9.8-9.10_
+- [x] 9.21 Zakładki „Kambuz” i „Statystyki” - _W7.3, W7.5, W9.11_
+- [x] 9.22 Testy `tests/test_obserwatorzy.py` (Kambuz, Dziennik do pliku, statystyki i numeracja po ponownym otwarciu) i `tests/test_tawerna.py` (nowe zamówienie po złożeniu) - _N6_
+- [x] 9.23 Wszystkie testy przechodzą (31, wymagane co najmniej 14), `pycodestyle` bez uwag; aktualizacja `README.md` (wzorce, struktura, dane) i `CLAUDE.md`; poczekalnia: usunąć z `POCZEKALNIA.md` przeniesione elementy - _N6, N9, N10_
 
 ### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
 

@@ -1,8 +1,31 @@
 {
+  "dodatki": [
+    {"id": "mleko_roslinne", "nazwa": "Mleko roślinne", "cena": 3, "grupa": "napoje"},
+    {"id": "mleko_bez_laktozy", "nazwa": "Mleko bez laktozy", "cena": 2, "grupa": "napoje"},
+    {"id": "shot_espresso", "nazwa": "Shot espresso", "cena": 4, "grupa": "napoje"},
+    {"id": "syrop_smakowy", "nazwa": "Syrop smakowy", "cena": 3, "grupa": "napoje"},
+    {"id": "bita_smietana_napoj", "nazwa": "Bita śmietana", "cena": 3, "grupa": "napoje"},
+    {"id": "pianki_marshmallow", "nazwa": "Pianki marshmallow", "cena": 2, "grupa": "napoje"},
+    {"id": "cukier_trzcinowy", "nazwa": "Cukier trzcinowy", "cena": 0.5, "grupa": "napoje"},
+    {"id": "dodatkowy_ser", "nazwa": "Dodatkowy ser", "cena": 3, "grupa": "wytrawne"},
+    {"id": "dodatkowe_jajko", "nazwa": "Dodatkowe jajko", "cena": 4, "grupa": "wytrawne"},
+    {"id": "awokado", "nazwa": "Awokado", "cena": 5, "grupa": "wytrawne"},
+    {"id": "losos", "nazwa": "Łosoś", "cena": 7, "grupa": "wytrawne"},
+    {"id": "sos_korsarza", "nazwa": "Sos Korsarza (ostry)", "cena": 2, "grupa": "wytrawne"},
+    {"id": "bekon", "nazwa": "Bekon", "cena": 5, "grupa": "wytrawne"},
+    {"id": "bita_smietana_deser", "nazwa": "Bita śmietana", "cena": 3, "grupa": "slodkie"},
+    {"id": "kulka_lodow", "nazwa": "Kulka lodów", "cena": 5, "grupa": "slodkie"},
+    {"id": "sos_karmelowy", "nazwa": "Sos karmelowy", "cena": 2, "grupa": "slodkie"},
+    {"id": "sos_czekoladowy", "nazwa": "Sos czekoladowy", "cena": 2, "grupa": "slodkie"},
+    {"id": "owoce_sezonowe", "nazwa": "Owoce sezonowe", "cena": 4, "grupa": "slodkie"},
+    {"id": "orzechy", "nazwa": "Orzechy", "cena": 3, "grupa": "slodkie"},
+    {"id": "zloty_pyl", "nazwa": "Złoty pył", "cena": 2, "grupa": "slodkie"}
+  ],
   "kategorie": [
     {
       "id": "kawy",
       "nazwa": "Kawy z ładowni",
+      "dodatki": "napoje",
       "pozycje": [
         {"id": "espresso_kapitana", "typ": "napoj", "nazwa": "Espresso Kapitana", "opis": "mocne espresso", "cena": 9},
         {"id": "americano_rozbitka", "typ": "napoj", "nazwa": "Americano Rozbitka", "opis": "espresso z gorącą wodą", "cena": 11},
@@ -16,6 +39,7 @@
     {
       "id": "tortuga",
       "nazwa": "Napoje z Tortugi",
+      "dodatki": "napoje",
       "pozycje": [
         {"id": "grog_bosmana", "typ": "napoj", "nazwa": "Grog Bosmana", "opis": "korzenna herbata z pomarańczą", "cena": 14},
         {"id": "zielona_mgla", "typ": "napoj", "nazwa": "Zielona Mgła", "opis": "matcha latte", "cena": 17},
@@ -27,6 +51,7 @@
     {
       "id": "zimne",
       "nazwa": "Zimne trunki",
+      "dodatki": "napoje",
       "pozycje": [
         {"id": "cold_brew_z_glebin", "typ": "napoj", "nazwa": "Cold Brew z Głębin", "opis": "kawa parzona na zimno", "cena": 16, "oznaczenia": ["wege"]},
         {"id": "lemoniada_syreny", "typ": "napoj", "nazwa": "Lemoniada Syreny", "opis": "niebieska lemoniada", "cena": 13, "oznaczenia": ["wege"]},
@@ -37,17 +62,19 @@
     {
       "id": "prowiant",
       "nazwa": "Prowiant z kambuza",
+      "dodatki": "wytrawne",
       "pozycje": [
         {"id": "tost_kartografa", "typ": "danie", "nazwa": "Tost Kartografa", "opis": "tost z awokado i jajkiem", "cena": 19},
         {"id": "bajgiel_przemytnika", "typ": "danie", "nazwa": "Bajgiel Przemytnika", "opis": "bajgiel z łososiem i serkiem", "cena": 21},
         {"id": "wrap_bukaniera", "typ": "danie", "nazwa": "Wrap Bukaniera", "opis": "wrap z kurczakiem", "cena": 23, "oznaczenia": ["ostre"]},
-        {"id": "owsianka_majtka", "typ": "danie", "nazwa": "Owsianka Majtka", "opis": "owsianka z mango i kokosem", "cena": 16, "oznaczenia": ["wege"]},
-        {"id": "rogalik_sternika", "typ": "danie", "nazwa": "Rogalik Sternika", "opis": "maślany croissant", "cena": 11}
+        {"id": "owsianka_majtka", "typ": "danie", "nazwa": "Owsianka Majtka", "opis": "owsianka z mango i kokosem", "cena": 16, "oznaczenia": ["wege"], "dodatki": "slodkie"},
+        {"id": "rogalik_sternika", "typ": "danie", "nazwa": "Rogalik Sternika", "opis": "maślany croissant", "cena": 11, "dodatki": "slodkie"}
       ]
     },
     {
       "id": "skarby",
       "nazwa": "Skarby z kufra",
+      "dodatki": "slodkie",
       "pozycje": [
         {"id": "skrzynia_skarbow", "typ": "danie", "nazwa": "Skrzynia Skarbów", "opis": "brownie z orzechami", "cena": 14},
         {"id": "sernik_gubernatora", "typ": "danie", "nazwa": "Sernik Gubernatora", "opis": "sernik baskijski", "cena": 15},

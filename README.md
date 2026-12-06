@@ -9,9 +9,9 @@
 
 System zamówień w pirackiej tawernie - projekt semestralny z przedmiotu **Programowanie obiektowe II** (Akademia Humanistyczno-Ekonomiczna w Łodzi, Informatyka, rok akademicki 2026/2027).
 
-Aplikacja działa jak kiosk samoobsługowy w tawernie-kawiarni: klient przegląda menu, dodaje pozycje do koszyka i widzi jego wartość. W kolejnych etapach dojdą m.in. rozmiary („Szalupa / Bryg / Galeon”), dodatki („łupy”), promocje i składanie zamówienia ze śledzeniem statusu.
+Aplikacja działa jak kiosk samoobsługowy w tawernie-kawiarni: klient przegląda menu, dobiera do pozycji dodatki („łupy”), wpisuje kod rabatowy i składa zamówienie, a kuchnia (Kambuz), dziennik zamówień i statystyki dowiadują się o nim same.
 
-> **Status:** etap 2 z 4 - menu i koszyk.
+> **Status:** etap 3 z 4 - dodatki, rabaty i składanie zamówienia.
 
 **Chcesz uruchomić projekt?** Przejdź do sekcji [Uruchomienie z pliku ZIP](#uruchomienie-z-pliku-zip).
 
@@ -86,9 +86,14 @@ Coś nie działa? Zob. [Najczęstsze problemy](#najczęstsze-problemy).
 - Menu w zakładkach kategorii (5 kategorii, 25 pozycji) wczytywane z pliku `dane/menu.json`.
 - Każda pozycja jako kafelek: grafika, nazwa, opis, rodzaj (napój / danie), oznaczenia (np. „wege”), cena.
 - Dodawanie do koszyka z wyborem ilości (1-20).
-- Koszyk w panelu bocznym: wpisy z wartością, usuwanie pozycji, suma koszyka.
+- Dodatki („łupy”) w trzech grupach: do napojów, do jedzenia wytrawnego i do jedzenia słodkiego (razem 20); w oknie „Dobierz łupy” każdy dodatek od 0 do 5 razy, cena przeliczana na bieżąco.
+- Koszyk w panelu bocznym: produkty z dodatkami, wartość, usuwanie pozycji.
+- Rabaty: 10% od zamówienia za co najmniej 150 zł i jeden kod rabatowy (`AHOJ15` - 15%, `SKARB10` - 10 zł); podsumowanie z wartością koszyka, rabatami i kwotą do zapłaty.
+- Składanie zamówienia: numer `CT-RRRR-NNNN`, data i godzina; potem zaczyna się nowe, puste zamówienie. Przy pustym koszyku przycisk „Zamawiam” jest nieaktywny.
+- Zakładka „Kambuz” - zamówienia do przygotowania; zakładka „Statystyki” - liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i łupy. Wspólne dla wszystkich otwartych kiosków.
+- Historia zamówień w pliku `dane/historia/zamowienia.jsonl`; numeracja i statystyki przetrwają ponowne uruchomienie.
 - Kwoty liczone dokładnie w groszach i wyświetlane w formacie „14,50 zł”.
-- Koszyk przetrwa przeładowania strony w ramach jednej sesji przeglądarki.
+- Bieżące zamówienie przetrwa przeładowania strony w ramach jednej sesji przeglądarki.
 - Zakładka „O twórcach” z opisem projektu i kartami zespołu.
 
 ## Technologia
@@ -218,13 +223,13 @@ Codespaces dla prywatnych repozytoriów korzysta z darmowego limitu godzin konta
 Przy aktywnym środowisku `.venv` (polecenia bez aktywacji są w sekcji [Uruchomienie z pliku ZIP](#uruchomienie-z-pliku-zip)):
 
 ```bash
-pytest                              # wszystkie testy (12)
+pytest                              # wszystkie testy (31)
 pytest tests/test_zamowienia.py     # jeden plik
 pytest -k test_suma_koszyka         # jeden test
 pytest -v                           # lista testów z wynikami
 ```
 
-Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu i fabryka), `test_zamowienia.py` (koszyk i dokładność kwot), `test_tawerna.py` (stan sesji kiosku). Korzystają z prawdziwego `dane/menu.json`, więc zmiana menu może zmienić ich wyniki.
+Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu, dodatki, fabryka), `test_personalizacja.py` (ceny z dodatkami), `test_zamowienia.py` (koszyk, rabaty, składanie zamówienia, powiadomienia), `test_obserwatorzy.py` (Kambuz, historia, statystyki), `test_tawerna.py` (stan sesji kiosku). Korzystają z prawdziwych `dane/menu.json` i `dane/rabaty.json`, więc zmiana danych może zmienić ich wyniki; historię zamówień zapisują do katalogu tymczasowego.
 
 Sprawdzenie stylu PEP 8 (narzędzie spoza `requirements.txt`, konfiguracja w `setup.cfg`: linie do 99 znaków, komentarze i docstringi do 72):
 
@@ -238,7 +243,9 @@ pycodestyle czarna_tawerna app.py tests
 Aplikacja nie wymaga kluczy, haseł ani bazy danych - działa od razu po instalacji.
 
 - `.streamlit/config.toml` - ustawienia kiosku: ukryty przycisk „Deploy” i menu dewelopera, wyłączone wysyłanie statystyk do Streamlita. Plik jest wczytywany, gdy aplikację uruchamia się z folderu projektu.
-- `dane/menu.json` - menu (kategorie, pozycje, ceny w złotych); nowe danie lub kategorię dodaje się samą zmianą tego pliku, bez zmian w kodzie.
+- `dane/menu.json` - menu (kategorie, pozycje, dodatki i ich grupy, ceny w złotych); nowe danie, kategorię lub dodatek dodaje się samą zmianą tego pliku, bez zmian w kodzie.
+- `dane/rabaty.json` - rabat za kwotę (próg i procent) i kody rabatowe; nowy kod to nowy wpis w pliku.
+- `dane/historia/zamowienia.jsonl` - historia złożonych zamówień (tworzona przy pierwszym zamówieniu, poza repozytorium). Usunięcie pliku zeruje numerację i statystyki.
 - `dane/zdjecia/<id>.jpg` - grafika pozycji o danym `id` z menu; pozycja bez grafiki dostaje `brak.jpg`.
 - Inny port niż 8501: `streamlit run app.py --server.port 8502`.
 
@@ -263,17 +270,21 @@ Aplikacja nie wymaga kluczy, haseł ani bazy danych - działa od razu po instala
 app.py                    interfejs Streamlit (tylko prezentacja)
 czarna_tawerna/           logika aplikacji (bez Streamlita)
   pieniadze.py            kwoty w groszach (int) i formatowanie „14,50 zł”
-  menu/                   model menu, wczytywanie z JSON, fabryka pozycji
-  zamowienia/             koszyk
-  interfejs/              klasa Tavern (stan sesji kiosku)
+  menu/                   model menu i dodatków, wczytywanie z JSON, fabryka pozycji
+  personalizacja/         produkt z dodatkami (Decorator)
+  zamowienia/             koszyk, rabaty (Strategy), zamówienie (Observer - podmiot), numeracja
+  obserwatorzy/           Kambuz, Dziennik pokładowy, Statystyki (Observer)
+  interfejs/              Tavern (stan sesji kiosku), zasoby wspólne dla kiosków
 dane/
-  menu.json               menu: kategorie i pozycje z cenami
+  menu.json               menu: kategorie, pozycje i dodatki z cenami
+  rabaty.json             rabat za kwotę i kody rabatowe
+  historia/               historia zamówień (tworzona przez aplikację, poza repozytorium)
   zdjecia/                grafiki pozycji (<id>.jpg), brak.jpg, logo tawerny, crew.png;
                           pochodzenie grafik w ZRODLA.md
 tests/                    testy pytest
 specs/czarna-tawerna/     specyfikacja SDD: requirements.md, design.md, tasks.md
 sprawozdanie/             generator DOCX, narzędzia i zasoby (w ZIP-ie tylko zrzut kiosku)
-E2_*.pdf                  sprawozdanie (tylko w ZIP-ie)
+E3_*.pdf                  sprawozdanie (tylko w ZIP-ie)
 .streamlit/config.toml    ustawienia Streamlit dla kiosku
 .devcontainer/            konfiguracja GitHub Codespaces
 .github/                  szablony zgłoszeń (Issues) i pull requestów
@@ -288,15 +299,16 @@ uruchom.bat               uruchomienie dwuklikiem z instalacją bibliotek (Windo
 uruchom.ps1               uruchomienie z gotowego .venv, bez aktywacji (Windows)
 ```
 
-Logika w pakiecie `czarna_tawerna` nie zależy od Streamlita - `app.py` korzysta z niej przez klasę `Tavern`. Zależności między pakietami idą w jedną stronę: `interfejs` → `zamowienia` → `menu` → `pieniadze`.
+Logika w pakiecie `czarna_tawerna` nie zależy od Streamlita - `app.py` korzysta z niej przez klasę `Tavern`. Zależności między pakietami idą w jedną stronę: `interfejs` → `obserwatorzy` → `zamowienia` → `personalizacja` → `menu` → `pieniadze`.
 
 ## Wzorce projektowe
 
 | Wzorzec | Gdzie | Zastosowanie |
 |---|---|---|
-| Fabryka (fabryka prosta z rejestrem typów) | `menu/fabryka.py` | tworzenie pozycji menu (napój, danie) na podstawie pola `typ` z pliku; nowe rodzaje pozycji przez `register()` |
-
-Kolejne etapy: Decorator (dodatki do produktu), Strategy (promocje) i Observer (powiadomienia o statusie zamówienia).
+| Fabryka (fabryka prosta z rejestrem typów) | `menu/fabryka.py`, `zamowienia/katalog_rabatow.py` | tworzenie pozycji menu i rabatów na podstawie pola `typ` z pliku; nowe rodzaje przez `register()` |
+| Decorator | `personalizacja/produkt.py` | każdy dodatek to warstwa owijająca produkt i doliczająca swoją cenę; dowolne kombinacje i powtórzenia bez osobnych klas |
+| Strategy | `zamowienia/rabaty.py` | wymienne sposoby liczenia rabatu (rabat za kwotę, kod procentowy, kod kwotowy); zamówienie liczy kwotę do zapłaty bez sprawdzania rodzaju rabatu |
+| Observer | `zamowienia/zamowienie.py`, `obserwatorzy/` | zamówienie powiadamia o dodaniu i usunięciu pozycji, zmianie kodu i złożeniu; obserwatorzy: Kambuz, Dziennik pokładowy, Statystyki |
 
 ## Specyfikacja (Spec-Driven Development)
 
@@ -322,10 +334,10 @@ Błędy i zadania zgłaszamy w zakładce **Issues** (szablony „Błąd” i „
 
 | Osoba | Nr albumu | Rola | Zakres | Wzorce |
 |---|---|---|---|---|
-| Krystian Rutkowski (Szyper) | 167040 | kierownik, interfejs i integracja | `interfejs/`, `app.py` | Observer |
-| Katarzyna Pater (Kwatermistrz) | 167683 | zamówienia | `zamowienia/` | Strategy, Observer |
-| Dariusz Lorenz (Kuk) | 167014 | personalizacja (od kolejnego etapu; w etapie 2 - diagram klas) | `personalizacja/` (w poczekalni) | Decorator |
-| Wiktor Purgał (Nawigator) | 165328 | menu | `menu/` | Fabryka |
+| Krystian Rutkowski (Szyper) | 167040 | kierownik, interfejs i integracja, obserwatorzy | `interfejs/`, `obserwatorzy/`, `app.py` | Observer |
+| Katarzyna Pater (Kwatermistrz) | 167683 | koszyk, rabaty, zamówienia | `zamowienia/` | Strategy, Observer |
+| Dariusz Lorenz (Kuk) | 167014 | dodatki do produktów, diagram klas | `personalizacja/` | Decorator |
+| Wiktor Purgał (Nawigator) | 165328 | menu, dodatki i rabaty w plikach danych | `menu/`, `dane/` | Fabryka |
 
 ## Licencja i prawa
 
