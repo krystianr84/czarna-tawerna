@@ -13,7 +13,7 @@
 - [ ] Nazwy klas, metod i funkcji po angielsku, reszta po polsku
 - [ ] Logika w `czarna_tawerna` nie importuje Streamlita
 - [ ] Testy dla nowej logiki, w tym przypadki błędne; `pytest` przechodzi
-- [ ] `pycodestyle czarna_tawerna app.py tests` bez uwag
+- [ ] `pycodestyle czarna_tawerna app.py app_pages tests` bez uwag
 - [ ] README / sprawozdanie zaktualizowane, jeśli zmiana tego wymaga
 
 ## Zrzut ekranu

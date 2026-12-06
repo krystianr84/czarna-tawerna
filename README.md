@@ -90,11 +90,10 @@ Coś nie działa? Zob. [Najczęstsze problemy](#najczęstsze-problemy).
 - Koszyk w panelu bocznym: produkty z dodatkami, wartość, usuwanie pozycji.
 - Rabaty: 10% od zamówienia za co najmniej 150 zł i jeden kod rabatowy (`AHOJ15` - 15%, `SKARB10` - 10 zł); podsumowanie z wartością koszyka, rabatami i kwotą do zapłaty.
 - Składanie zamówienia: numer `CT-RRRR-NNNN`, data i godzina; potem zaczyna się nowe, puste zamówienie. Przy pustym koszyku przycisk „Zamawiam” jest nieaktywny.
-- Zakładka „Kambuz” - zamówienia do przygotowania; zakładka „Statystyki” - liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i łupy. Wspólne dla wszystkich otwartych kiosków.
+- Strona obsługi pod adresem `/obsluga` (np. http://localhost:8501/obsluga), bez linku w kiosku, chroniona hasłem - zob. [Hasło strony obsługi](#hasło-strony-obsługi). Zakładki: „Kambuz” - zamówienia do przygotowania, „Statystyki” - liczba zamówień, utarg, rabaty, najczęściej zamawiane pozycje i łupy (obie odświeżają się co 10 s i są wspólne dla wszystkich otwartych kiosków), „O twórcach” - opis projektu i karty zespołu.
 - Historia zamówień w pliku `dane/historia/zamowienia.jsonl`; numeracja i statystyki przetrwają ponowne uruchomienie.
 - Kwoty liczone dokładnie w groszach i wyświetlane w formacie „14,50 zł”.
 - Bieżące zamówienie przetrwa przeładowania strony w ramach jednej sesji przeglądarki.
-- Zakładka „O twórcach” z opisem projektu i kartami zespołu.
 
 ## Technologia
 
@@ -223,24 +222,24 @@ Codespaces dla prywatnych repozytoriów korzysta z darmowego limitu godzin konta
 Przy aktywnym środowisku `.venv` (polecenia bez aktywacji są w sekcji [Uruchomienie z pliku ZIP](#uruchomienie-z-pliku-zip)):
 
 ```bash
-pytest                              # wszystkie testy (32)
+pytest                              # wszystkie testy (34)
 pytest tests/test_zamowienia.py     # jeden plik
 pytest -k test_suma_koszyka         # jeden test
 pytest -v                           # lista testów z wynikami
 ```
 
-Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu, dodatki, fabryka), `test_personalizacja.py` (ceny z dodatkami), `test_zamowienia.py` (koszyk, rabaty, składanie zamówienia, powiadomienia), `test_obserwatorzy.py` (Kambuz, historia, statystyki), `test_tawerna.py` (stan sesji kiosku). Korzystają z prawdziwych `dane/menu.json` i `dane/rabaty.json`, więc zmiana danych może zmienić ich wyniki; historię zamówień zapisują do katalogu tymczasowego.
+Testy są w `tests/`, po jednym pliku na pakiet: `test_menu.py` (menu, dodatki, fabryka), `test_personalizacja.py` (ceny z dodatkami), `test_zamowienia.py` (koszyk, rabaty, składanie zamówienia, powiadomienia), `test_obserwatorzy.py` (Kambuz, historia, statystyki), `test_tawerna.py` (stan sesji kiosku), `test_haslo.py` (hasło strony obsługi). Korzystają z prawdziwych `dane/menu.json` i `dane/rabaty.json`, więc zmiana danych może zmienić ich wyniki; historię zamówień zapisują do katalogu tymczasowego.
 
 Sprawdzenie stylu PEP 8 (narzędzie spoza `requirements.txt`, konfiguracja w `setup.cfg`: linie do 99 znaków, komentarze i docstringi do 72):
 
 ```bash
 pip install pycodestyle
-pycodestyle czarna_tawerna app.py tests
+pycodestyle czarna_tawerna app.py app_pages tests
 ```
 
 ## Konfiguracja
 
-Aplikacja nie wymaga kluczy, haseł ani bazy danych - działa od razu po instalacji.
+Aplikacja nie wymaga kluczy ani bazy danych - kiosk działa od razu po instalacji. Hasło potrzebne jest tylko do strony obsługi.
 
 - `.streamlit/config.toml` - ustawienia kiosku: ukryty przycisk „Deploy” i menu dewelopera, wyłączone wysyłanie statystyk do Streamlita. Plik jest wczytywany, gdy aplikację uruchamia się z folderu projektu.
 - `dane/menu.json` - menu (kategorie, pozycje, dodatki i ich grupy, ceny w złotych); nowe danie, kategorię lub dodatek dodaje się samą zmianą tego pliku, bez zmian w kodzie.
@@ -248,6 +247,21 @@ Aplikacja nie wymaga kluczy, haseł ani bazy danych - działa od razu po instala
 - `dane/historia/zamowienia.jsonl` - historia złożonych zamówień (tworzona przy pierwszym zamówieniu, poza repozytorium). Usunięcie pliku zeruje numerację i statystyki.
 - `dane/zdjecia/<id>.jpg` - grafika pozycji o danym `id` z menu; pozycja bez grafiki dostaje `brak.jpg`.
 - Inny port niż 8501: `streamlit run app.py --server.port 8502`.
+
+### Hasło strony obsługi
+
+Strona `/obsluga` (Kambuz, Statystyki, O twórcach) wpuszcza po podaniu jednego wspólnego hasła. W konfiguracji jest tylko jego skrót (PBKDF2-SHA256 z solą), nigdy samo hasło.
+
+1. Utwórz skrót - polecenie zapyta o hasło dwa razy i wypisze dwie linie do wklejenia:
+
+   ```bash
+   python -m czarna_tawerna.interfejs.haslo
+   ```
+
+2. **Lokalnie:** skopiuj `.streamlit/secrets.toml.example` jako `.streamlit/secrets.toml` i wklej skrót (plik `secrets.toml` jest w `.gitignore`).
+3. **Streamlit Community Cloud:** w ustawieniach aplikacji otwórz **Settings → Secrets** i wklej te same dwie linie.
+
+Bez ustawionego hasła strona obsługi pokazuje tę instrukcję, a kiosk działa normalnie.
 
 ## Najczęstsze problemy
 
@@ -267,7 +281,8 @@ Aplikacja nie wymaga kluczy, haseł ani bazy danych - działa od razu po instala
 ## Struktura projektu
 
 ```text
-app.py                    interfejs Streamlit (tylko prezentacja)
+app.py                    punkt wejścia Streamlit: strony kiosku i obsługi (bez widocznej nawigacji)
+app_pages/                strony: kiosk.py (klient), obsluga.py (/obsluga, hasło), wspolne.py
 czarna_tawerna/           logika aplikacji (bez Streamlita)
   pieniadze.py            kwoty w groszach (int) i formatowanie „14,50 zł”
   menu/                   model menu i dodatków, wczytywanie z JSON, fabryka pozycji
@@ -286,6 +301,7 @@ specs/czarna-tawerna/     specyfikacja SDD: requirements.md, design.md, tasks.md
 sprawozdanie/             generator DOCX, narzędzia i zasoby (w ZIP-ie tylko zrzut kiosku)
 E3_*.pdf                  sprawozdanie (tylko w ZIP-ie)
 .streamlit/config.toml    ustawienia Streamlit dla kiosku
+.streamlit/secrets.toml.example  wzór pliku z hasłem strony obsługi
 .devcontainer/            konfiguracja GitHub Codespaces
 .github/                  szablony zgłoszeń (Issues) i pull requestów
 CONTRIBUTING.md           zasady współpracy w zespole
@@ -299,7 +315,7 @@ uruchom.bat               uruchomienie dwuklikiem z instalacją bibliotek (Windo
 uruchom.ps1               uruchomienie z gotowego .venv, bez aktywacji (Windows)
 ```
 
-Logika w pakiecie `czarna_tawerna` nie zależy od Streamlita - `app.py` korzysta z niej przez klasę `Tavern`. Zależności między pakietami idą w jedną stronę: `interfejs` → `obserwatorzy` → `zamowienia` → `personalizacja` → `menu` → `pieniadze`.
+Logika w pakiecie `czarna_tawerna` nie zależy od Streamlita - strony w `app_pages/` korzystają z niej przez klasę `Tavern` i zasoby wspólne `SharedResources`. Zależności między pakietami idą w jedną stronę: `interfejs` → `obserwatorzy` → `zamowienia` → `personalizacja` → `menu` → `pieniadze`.
 
 ## Wzorce projektowe
 
@@ -326,7 +342,7 @@ Zasady pracy w zespole - konwencje kodu, Spec-Driven Development, testy, praca z
 
 - nazwy klas, metod i funkcji po angielsku, wszystko inne po polsku;
 - najpierw specyfikacja, potem kod;
-- przed wysłaniem zmian: `git pull`, `pytest` i `pycodestyle czarna_tawerna app.py tests` bez błędów.
+- przed wysłaniem zmian: `git pull`, `pytest` i `pycodestyle czarna_tawerna app.py app_pages tests` bez błędów.
 
 Błędy i zadania zgłaszamy w zakładce **Issues** (szablony „Błąd” i „Zadanie”), a pull requesty mają gotową listę kontrolną. Zasady komunikacji: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), zgłaszanie problemów z bezpieczeństwem: [SECURITY.md](SECURITY.md).
 

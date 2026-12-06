@@ -43,5 +43,5 @@ body:
       value: |
         - [ ] specyfikacja zaktualizowana (requirements / design / tasks)
         - [ ] kod i testy
-        - [ ] `pytest` i `pycodestyle czarna_tawerna app.py tests` bez błędów
+        - [ ] `pytest` i `pycodestyle czarna_tawerna app.py app_pages tests` bez błędów
         - [ ] zadanie odhaczone w `tasks.md`

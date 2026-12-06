@@ -4,7 +4,7 @@ Specyfikacja prowadzona metodą Spec-Driven Development: **wymagania** (ten plik
 
 Status: ustalenia z etapów 1-3. Instrukcja etapu 4 nie została jeszcze opublikowana, więc wymagania będą uzupełniane. Przypisanie wymagań do etapów - w sekcji „Wymagania etapów”.
 
-**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4); 32 testy. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
+**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4, N13); 34 testy. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
 
 ## Notacja EARS
 
@@ -31,7 +31,8 @@ Czarna Tawerna to tawerna-kawiarnia w klimacie pirackim. System działa jak kios
 | Klient | osoba, która samodzielnie składa zamówienie w kiosku |
 | Obsługa | pracownik tawerny (kasa, kuchnia), który zmienia status zamówienia (poczekalnia) |
 | Kiosk | samoobsługowe stanowisko zamówień, jak w McDonald's czy KFC |
-| Panel obsługi | część interfejsu do zmiany statusu zamówień (poczekalnia, W9.4) |
+| Strona obsługi | osobna strona dla pracowników pod adresem `/obsluga`, bez linku w kiosku, chroniona jednym wspólnym hasłem; zakładki Kambuz, Statystyki i O twórcach (W9.11-9.15) |
+| Panel obsługi | część strony obsługi do zmiany statusu zamówień (poczekalnia, W9.4) |
 | Pozycja menu | napój lub danie z karty, z ceną bazową |
 | Rozmiar | rozmiar napoju: Szalupa 250 ml, Bryg 350 ml (+3 zł), Galeon 450 ml (+5 zł) (poczekalnia) |
 | Łup (dodatek) | płatny dodatek do pozycji, np. shot espresso, dodatkowy ser |
@@ -138,7 +139,7 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 
 1. `[Event-driven]` GDY w zamówieniu zostanie dodany lub usunięty produkt, zmieni się kod rabatowy albo zamówienie zostanie złożone, system POWINIEN powiadomić o tym zdarzeniu wszystkich zarejestrowanych obserwatorów.
 2. `[Ubiquitous]` System POWINIEN pozwalać podpiąć do zamówienia dowolnych obserwatorów tak, żeby zamówienie nie wiedziało, jacy obserwatorzy są do niego podłączeni; nowego obserwatora dodaje się bez zmian w klasie zamówienia (wzorzec Observer).
-3. `[Event-driven]` GDY zamówienie zostanie złożone, Kambuz POWINIEN dopisać je do listy zamówień do przygotowania (numer, godzina, produkty z dodatkami i ilościami), widocznej w osobnej zakładce.
+3. `[Event-driven]` GDY zamówienie zostanie złożone, Kambuz POWINIEN dopisać je do listy zamówień do przygotowania (numer, godzina, produkty z dodatkami i ilościami), widocznej na stronie obsługi (W9.11).
 4. `[Event-driven]` GDY zamówienie zostanie złożone, Dziennik pokładowy POWINIEN dopisać je do pliku `dane/historia/zamowienia.jsonl` (numer, data i godzina, produkty z dodatkami, wartość, rabaty, kwota do zapłaty).
 5. `[Event-driven]` GDY zamówienie zostanie złożone, Statystyki POWINNY uwzględnić je w podsumowaniu sprzedaży: liczba zamówień, utarg, łączna kwota rabatów, najczęściej zamawiane pozycje i dodatki.
 6. `[Event-driven]` GDY aplikacja startuje, Statystyki POWINNY odtworzyć się z pliku historii, żeby obejmowały wszystkie zamówienia od początku działania tawerny.
@@ -153,21 +154,25 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 2. `[Ubiquitous]` System POWINIEN umieszczać na paragonie numer zamówienia, produkty z dodatkami, ilości, ceny, sumę, rabaty z opisem i kwotę do zapłaty.
 3. `[Ubiquitous]` System POWINIEN poprawnie wyświetlać polskie znaki na paragonie.
 
-### W9. Interfejs kiosku (rola 4 - Szyper) (etap 2: W9.1-9.3, W9.5-9.7; etap 3: W9.8-9.11; W9.4 - poczekalnia)
+### W9. Interfejs kiosku i strona obsługi (rola 4 - Szyper) (etap 2: W9.1-9.3, W9.5-9.7; etap 3: W9.8-9.15; W9.4 - poczekalnia)
 
 **Historyjka:** Jako klient chcę obsługiwać kiosk w przeglądarce bez instrukcji.
 
-1. `[Ubiquitous]` System POWINIEN mieć interfejs graficzny w Streamlit: menu w zakładkach kategorii i koszyk w panelu bocznym.
+1. `[Ubiquitous]` System POWINIEN mieć interfejs graficzny w Streamlit z dwiema stronami: kiosk dla klienta (menu w zakładkach kategorii, koszyk w panelu bocznym) i strona obsługi (W9.11).
 2. `[State-driven]` PODCZAS jednej sesji przeglądarki system POWINIEN zachowywać bieżące zamówienie (koszyk i kod rabatowy) między przeładowaniami strony.
 3. `[Ubiquitous]` System POWINIEN pokazywać kwoty w formacie „14,50 zł”.
 4. `[Ubiquitous]` System POWINIEN udostępniać panel obsługi do zmiany statusu i anulowania zamówień (poczekalnia; decyzja o osobnym widoku - zadanie 7.4a).
 5. `[Ubiquitous]` System POWINIEN pokazywać menu jako kafelki z grafiką poglądową pozycji; grafika to plik `dane/zdjecia/<id>.jpg`, a jej pochodzenie (generowanie AI) jest opisane w `dane/zdjecia/ZRODLA.md` i w sprawozdaniu (etap 2).
 6. `[Unwanted]` JEŚLI dla pozycji nie ma pliku zdjęcia, TO system POWINIEN pokazać grafikę zastępczą `dane/zdjecia/brak.jpg` (dodanie pozycji nadal wymaga tylko zmiany `dane/menu.json`, W1.7).
-7. `[Ubiquitous]` System POWINIEN mieć zakładkę „O twórcach” (ostatnią) z krótkim opisem projektu i kartami członków zespołu: imię i nazwisko, piracka rola, obszar w projekcie, a na dole obrazek załogi `dane/zdjecia/crew.png`; bez numerów albumów, bo kiosk widzą klienci (etap 2).
+7. `[Ubiquitous]` System POWINIEN mieć zakładkę „O twórcach” (ostatnią) z krótkim opisem projektu i kartami członków zespołu: imię i nazwisko, piracka rola, obszar w projekcie, a na dole obrazek załogi `dane/zdjecia/crew.png`; bez numerów albumów (etap 2). Od etapu 3 zakładka jest na stronie obsługi, nie w kiosku (decyzja 2026-12-06).
 8. `[Event-driven]` GDY klient zmieni wybór dodatków przy pozycji, system POWINIEN od razu pokazać cenę produktu z dodatkami (etap 3).
 9. `[Ubiquitous]` System POWINIEN mieć w koszyku pole kodu rabatowego oraz podsumowanie: wartość koszyka, naliczone rabaty, łączna kwota rabatu i kwota do zapłaty (etap 3).
 10. `[State-driven]` PODCZAS gdy koszyk jest pusty, system POWINIEN pokazywać nieaktywny przycisk „Zamawiam” (etap 3).
-11. `[Ubiquitous]` System POWINIEN mieć zakładki „Kambuz” (zamówienia do przygotowania) i „Statystyki” (podsumowanie sprzedaży), za kategoriami menu, a przed „O twórcach” (etap 3).
+11. `[Ubiquitous]` System POWINIEN mieć stronę obsługi pod adresem `/obsluga` z zakładkami „Kambuz” (zamówienia do przygotowania), „Statystyki” (podsumowanie sprzedaży) i „O twórcach”; kiosk nie pokazuje linku do tej strony ani tych zakładek (etap 3, decyzja 2026-12-06).
+12. `[State-driven]` PODCZAS gdy w danej sesji przeglądarki nie podano poprawnego hasła obsługi, system POWINIEN pokazywać na stronie obsługi tylko pole hasła - bez loginu i kont pracowników (jedno wspólne hasło).
+13. `[Unwanted]` JEŚLI podane hasło jest błędne, TO system POWINIEN pokazać komunikat „Błędne hasło” i nie wpuścić na stronę obsługi.
+14. `[Unwanted]` JEŚLI hasło obsługi nie jest skonfigurowane, TO system POWINIEN pokazać na stronie obsługi informację, jak je ustawić, zamiast błędu; kiosk działa normalnie.
+15. `[Event-driven]` GDY pracownik kliknie „Wyloguj”, system POWINIEN zamknąć dostęp do strony obsługi w tej sesji.
 
 ## Wymagania niefunkcjonalne
 
@@ -185,6 +190,7 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 | N10 | Nazwy klas, metod i funkcji są po angielsku, a styl kodu zgodny z PEP 8 (etap 2). Decyzja zespołu (2026-11-02): zmieniamy tylko te nazwy; pakiety, pliki, atrybuty, parametry, zmienne, stałe enumów, klucze JSON, nazwy testów, komentarze i teksty interfejsu zostają po polsku. PEP 8 sprawdza `pycodestyle` (konfiguracja w `setup.cfg`: linie do 99 znaków, komentarze i docstringi do 72 - limit dopuszczony przez PEP 8). Wymaganie dotyczy kodu aplikacji i testów; generator sprawozdania to narzędzie spoza archiwum do oddania. |
 | N11 | Sprawozdanie rośnie z etapami: w każdym etapie dochodzi nowy rozdział, a poprzednie są poprawiane wg uwag prowadzącego; oddaje się je jako PDF. |
 | N12 | Historia zamówień jest zapisywana w pliku tekstowym JSON Lines (jedno zamówienie w wierszu), bez bazy danych; katalog `dane/historia/` jest poza repozytorium i archiwum do oddania; testy zapisują historię do katalogu tymczasowego, nie do `dane/historia/` (etap 3). |
+| N13 | Hasło obsługi nie jest zapisane otwartym tekstem: w `st.secrets` (klucz `haslo` w sekcji `[obsluga]`) jest tylko skrót PBKDF2-SHA256 z losową solą; lokalnie w `.streamlit/secrets.toml` (poza repozytorium), na Streamlit Community Cloud w ustawieniach aplikacji (Secrets). Porównanie skrótów przez `hmac.compare_digest`; skrót tworzy `python -m czarna_tawerna.interfejs.haslo` (etap 3). |
 
 ## Wymagania etapów
 
@@ -194,12 +200,13 @@ Co z wymagań musi działać i być opisane w danym etapie. Kod w projekcie odpo
 |---|---|---|---|---|
 | 1 | zespół, technologia, koncepcja lokalu, wstępne menu | N1, N11 | strona tytułowa, rozdział 1 | `E1_Nazwisko_Imie_nralbumu.pdf` |
 | 2 | menu i koszyk, fabryka, logika oddzielona od interfejsu, testy, README | W1, W4, W9.1-9.3, N2, N4, N5, N6, N9, N10 | rozdział 2 „Menu i koszyk”: diagram klas UML, fabryka w projekcie, oddzielenie logiki od interfejsu, decyzje projektowe z rozważanymi alternatywami, zrzuty ekranu (aplikacja i wynik testów); poprawki w rozdziale 1 | `E2_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-2), bez plików tymczasowych (N7) |
-| 3 (termin: koniec grudnia 2026) | dodatki (Decorator), rabaty (Strategy), składanie zamówienia, powiadomienia (Observer), co najmniej 14 testów; najpierw poprawki uwag do etapu 2 | W0, W3, W4.4, W5, W6.1-6.6, W7.1-7.7, W9.2, W9.8-9.11, N6, N7, N12 | rozdział 3 „Dodatki, rabaty i składanie zamówienia”: diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów; Decorator, Strategy i Observer w projekcie; decyzje projektowe; zrzuty ekranu (produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, efekt obserwatorów, wynik testów); poprawki w rozdziałach 1-2 | `E3_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-3), bez plików tymczasowych i historii zamówień (N7) |
+| 3 (termin: koniec grudnia 2026) | dodatki (Decorator), rabaty (Strategy), składanie zamówienia, powiadomienia (Observer), co najmniej 14 testów; najpierw poprawki uwag do etapu 2 | W0, W3, W4.4, W5, W6.1-6.6, W7.1-7.7, W9.1-9.2, W9.7-9.15, N6, N7, N12, N13 | rozdział 3 „Dodatki, rabaty i składanie zamówienia”: diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów; Decorator, Strategy i Observer w projekcie; decyzje projektowe; zrzuty ekranu (produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, efekt obserwatorów, wynik testów); poprawki w rozdziałach 1-2 | `E3_Nazwisko_Imie_nralbumu.zip` z kodem, testami, `README.md`, `requirements.txt` i `sprawozdanie.pdf` (rozdziały 1-3), bez plików tymczasowych i historii zamówień (N7) |
 | 4 | po publikacji instrukcji | | | |
 
 ## Poza zakresem (na razie)
 
 - Rozmiary napojów (W2) - przygotowane w projekcie produktu (W3.8), kod w poczekalni do czasu, aż obejmie je instrukcja.
-- Statusy zamówienia, panel obsługi i tablica statusów (W6.7-6.8, W7.8, W9.4) - w poczekalni; etap 3 tego nie wymaga.
+- Statusy zamówienia, panel obsługi i tablica statusów (W6.7-6.8, W7.8, W9.4) - w poczekalni; etap 3 tego nie wymaga. Panel obsługi trafi na stronę obsługi.
+- Konta i role pracowników - wystarcza jedno wspólne hasło obsługi (decyzja 2026-12-06).
 - Program lojalnościowy (Karta Załogi) i zestawy - odłożone do instrukcji kolejnych etapów.
 - Płatności, konta użytkowników i baza danych; trwała jest tylko historia zamówień w pliku (N12).

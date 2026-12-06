@@ -152,6 +152,13 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 
 - [x] 9.33 Pięć grup dodatków zamiast trzech: osobne grupy dla napojów z Tortugi (miód, pomarańcza, cynamon, imbir, syrop, cukier) i zimnych trunków (mięta, limonka, mrożone owoce, syrop), bez mleka i shotu espresso; grupa `napoje` → `kawy`; `AddOn.grupy` (dodatek w kilku grupach, w pliku raz); test grup w `test_menu.py` - Wiktor Purgał (dane), Dariusz Lorenz (dekorator) - _W3.1-3.3_
 
+- [x] 9.34 Zasoby wspólne odświeżane po wdrożeniu nowej wersji: klucz `st.cache_resource` z czasu zmiany plików danych i logiki (`data_version()`), sesja ze starymi zasobami dostaje nową `Tavern`; wcześniej Streamlit Community Cloud pokazywał stare grupy dodatków - Krystian Rutkowski - _W7.7, W9.2_
+
+- [x] 9.35 Strona obsługi - specyfikacja: W9.1, W9.7, W9.11-9.15, N13 w `requirements.md`; strony, hasło i decyzje w `design.md` - Krystian Rutkowski
+- [x] 9.36 `czarna_tawerna/interfejs/haslo.py`: `hash_password()`, `check_password()` (PBKDF2-SHA256, sól, `hmac.compare_digest`), uruchomienie `python -m` do tworzenia skrótu; testy `tests/test_haslo.py` - Krystian Rutkowski - _W9.12-9.13, N13_
+- [x] 9.37 Podział interfejsu na strony: `app.py` (nawigacja ukryta), `app_pages/wspolne.py`, `app_pages/kiosk.py`, `app_pages/obsluga.py` (hasło, Kambuz, Statystyki, O twórcach, „Wyloguj”); `.streamlit/secrets.toml.example` - Krystian Rutkowski - _W9.1, W9.7, W9.11-9.15_
+- [x] 9.38 Polecenie PEP 8 z `app_pages` (README, CONTRIBUTING, CLAUDE.md, `setup.cfg`, szablony `.github`), README: strona obsługi i ustawienie hasła lokalnie i w Streamlit Cloud - Krystian Rutkowski - _N9, N10_
+
 ### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
 
 - [ ] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz
@@ -174,7 +181,7 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 - [x] 7.2 Uzupełnić wymagania i zadania o etap 3 (zadania 9.x)
 - [ ] 7.3 Uzupełnić wymagania i zadania o etap 4
 - [ ] 7.4 Decyzja: program lojalnościowy (Karta Załogi) i zestawy
-- [ ] 7.4a Decyzja: osobny widok obsługi zamiast sekcji w widoku kiosku
+- [x] 7.4a Decyzja: osobny widok obsługi zamiast sekcji w widoku kiosku - strona `/obsluga` z hasłem (2026-12-06, zadania 9.35-9.38)
 - [ ] 7.5 Rozdziały sprawozdania - każda osoba opisuje swoją część i swój wzorzec
 - [ ] 7.6 Archiwum ZIP do oddania bez `.venv/`, `__pycache__/`, `.pytest_cache/` - _N7_
 - [ ] 7.7 Przygotowanie do obrony - każda osoba zna cały kod - _N8_

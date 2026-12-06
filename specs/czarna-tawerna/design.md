@@ -9,7 +9,7 @@ Plik opisuje **projekt na etap 3** (dodatki, rabaty, składanie zamówienia, obs
 Aplikacja ma dwie warstwy:
 
 - **logika** - pakiet `czarna_tawerna`, bez zależności od interfejsu (N2),
-- **interfejs** - `app.py` w Streamlit, który rozmawia z logiką przez klasę `Tavern` (jedna na sesję przeglądarki) i obiekt `SharedResources` (jeden na całą aplikację - wspólny dla wszystkich kiosków).
+- **interfejs** - Streamlit: `app.py` (punkt wejścia i nawigacja) oraz strony w `app_pages/` (kiosk i strona obsługi); rozmawia z logiką przez klasę `Tavern` (jedna na sesję przeglądarki) i obiekt `SharedResources` (jeden na całą aplikację - wspólny dla wszystkich kiosków).
 
 Pakiety logiki odpowiadają rolom w zespole, a zależności idą w jedną stronę:
 
@@ -314,7 +314,7 @@ classDiagram
     Tavern --> Order
 ```
 
-- `open_tavern(katalog_danych: Path, katalog_historii: Path) -> SharedResources` - wczytuje menu i rabaty, otwiera dziennik, odtwarza statystyki i numerację z historii. `app.py` woła ją raz, w funkcji z `@st.cache_resource` - wtedy wszystkie kioski (sesje) dzielą kuchnię, historię i statystyki (W7.7). Testy wołają ją z `tmp_path` jako katalogiem historii (N12).
+- `open_tavern(katalog_danych: Path, katalog_historii: Path) -> SharedResources` - wczytuje menu i rabaty, otwiera dziennik, odtwarza statystyki i numerację z historii. `app.py` woła ją w funkcji z `@st.cache_resource(max_entries=1)` - wtedy wszystkie kioski (sesje) dzielą kuchnię, historię i statystyki (W7.7). Kluczem pamięci jest `data_version()` - najpóźniejszy czas zmiany plików `dane/*.json` i `czarna_tawerna/**/*.py`: po wdrożeniu nowej wersji (np. na Streamlit Community Cloud) zasoby wczytują się od nowa, a sesja z zasobami starej wersji dostaje nową `Tavern` (jej koszyk przepada, Kambuz zaczyna od pustej listy; historia i statystyki zostają, bo są w pliku). Testy wołają ją z `tmp_path` jako katalogiem historii (N12).
 - `Tavern(zasoby)` żyje w `st.session_state` (jedna na sesję, W9.2); trzyma bieżące `Order`.
 - `make_product(id_pozycji, dodatki: Mapping[str, int])` - produkt z wyboru klienta (`id dodatku → liczba sztuk`, zera pomijane); UI używa go do ceny na żywo (W9.8). `add_to_cart` robi to samo i dodaje produkt do zamówienia.
 - `place_order(chwila=None)` - `chwila` domyślnie `datetime.now()` (parametr dla testów); woła `Order.place(zasoby.numeracja, chwila)`, zaczyna nowe zamówienie i zwraca złożone.
@@ -354,12 +354,33 @@ sequenceDiagram
     UI-->>Klient: numer, data i godzina
 ```
 
-## Interfejs (`app.py`)
+## Interfejs (`app.py`, `app_pages/`)
+
+Dwie strony w `st.navigation(..., position="hidden")` - bez menu nawigacji, każda strona ma swój adres (W9.11):
+
+| Plik | Adres | Dla kogo | Zawartość |
+|---|---|---|---|
+| `app.py` | - | - | punkt wejścia: `st.set_page_config`, nawigacja |
+| `app_pages/wspolne.py` | - | - | wspólne dla stron: ścieżki, `data_version()`, `shared_resources()` (`st.cache_resource`), `kiosk_session()` - `Tavern` w `st.session_state` |
+| `app_pages/kiosk.py` | `/` (domyślna) | klient | logo, menu w zakładkach kategorii, okno „Dobierz łupy”, koszyk w panelu bocznym |
+| `app_pages/obsluga.py` | `/obsluga` | pracownik | pole hasła; po zalogowaniu zakładki „Kambuz”, „Statystyki”, „O twórcach” i przycisk „Wyloguj” |
+
+Kiosk nie ma linku do strony obsługi - pracownik wpisuje adres `…/obsluga` sam (decyzja 2026-12-06); strona obsługi ma link „Wróć do kiosku” (`st.page_link`).
+
+**Hasło obsługi (W9.12-9.15, N13):**
+
+- Jedno wspólne hasło, bez kont. W `st.secrets` jest tylko jego skrót: sekcja `[obsluga]`, klucz `haslo`, format `pbkdf2_sha256$<iteracje>$<sól hex>$<skrót hex>`.
+- Logika w `czarna_tawerna/interfejs/haslo.py` (bez Streamlita, z testami): `hash_password(haslo, sol=None, iteracje=600_000) -> str` i `check_password(haslo, zapisany) -> bool` (`hashlib.pbkdf2_hmac` + `hmac.compare_digest`; uszkodzony zapis → `False`). Uruchomiony jako `python -m czarna_tawerna.interfejs.haslo` pyta o hasło (`getpass`) i wypisuje skrót do wklejenia w Secrets.
+- `obsluga.py` czyta skrót z `st.secrets`; brak pliku lub klucza → `st.info` z instrukcją (W9.14). Poprawne hasło ustawia `st.session_state.obsluga_zalogowana = True` (do końca sesji przeglądarki albo „Wyloguj”).
+- `.streamlit/secrets.toml.example` (w repozytorium) pokazuje format; prawdziwy `.streamlit/secrets.toml` jest w `.gitignore`. Na Streamlit Community Cloud skrót wpisuje się w Settings → Secrets.
+- Bez blokady po nieudanych próbach i bez kont - to kiosk projektu studenckiego (decyzja 2026-12-06).
+
+### Kiosk
 
 - **Kafelek pozycji:** przycisk „Do koszyka” przy pozycji bez dodatków dodaje ją od razu; przy pozycji z dodatkami otwiera okno `st.dialog` „Dobierz łupy” z polem liczby sztuk (0-5) dla każdego dodatku z grupy, ilością i ceną produktu przeliczaną po każdej zmianie (W9.8).
 - **Koszyk** (panel boczny): każda pozycja z opisem z dodatkami, ilością, wartością i przyciskiem „Usuń”; pole kodu z przyciskami „Zastosuj” i „Usuń kod” (błędny kod → `st.error`); podsumowanie: wartość koszyka, każdy rabat z opisem, łączny rabat, **do zapłaty** (W9.9); przycisk „Zamawiam” nieaktywny przy pustym koszyku (W9.10). Po złożeniu - `st.success` z numerem oraz datą i godziną (W0.3).
-- **Zakładki:** kategorie menu → „Kambuz” → „Statystyki” → „O twórcach” (W9.11). „Kambuz” i „Statystyki” pokazują stan wspólny dla wszystkich kiosków.
-- `app.py` dalej nie liczy cen ani rabatów - pokazuje wyniki metod `Product`, `Order` i obserwatorów.
+- **Zakładki kiosku:** tylko kategorie menu. „Kambuz”, „Statystyki” i „O twórcach” są na stronie obsługi; Kambuz i Statystyki pokazują stan wspólny dla wszystkich kiosków.
+- Strony dalej nie liczą cen ani rabatów - pokazuje wyniki metod `Product`, `Order` i obserwatorów.
 
 ## Dane
 
@@ -442,7 +463,7 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 
 - pytest, testy w `tests/` - po jednym pliku na pakiet: `test_menu.py`, `test_personalizacja.py` (nowy), `test_zamowienia.py`, `test_obserwatorzy.py` (nowy), `test_tawerna.py`.
 - Fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`), `zasoby` (`open_tavern` z historią w `tmp_path`) i `tawerna`.
-- Etap 2 zostawił 12 testów; etap 3 dodaje 20 (razem 32, wymagane co najmniej 14 - N6):
+- Etap 2 zostawił 12 testów; etap 3 dodaje 22 (razem 34, wymagane co najmniej 14 - N6):
 
   | Plik | Nowe testy |
   |---|---|
@@ -450,10 +471,11 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
   | `test_menu.py` | dodatki z grupy kategorii lub pozycji (nadpisanie dla owsianki); dodatek wspólny dla kilku grup, Tortuga i zimne trunki bez mleka i shotu |
 | `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod w katalogu; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
   | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii |
-  | `test_tawerna.py` | błędny kod nie zmienia rabatów zamówienia; po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
+  | `test_haslo.py` | poprawne hasło przyjęte, błędne i uszkodzony zapis odrzucone; ta sama treść daje różne skróty (losowa sól) |
+| `test_tawerna.py` | błędny kod nie zmienia rabatów zamówienia; po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
 
 - Testy sprawdzają konkretne kwoty w groszach i konkretne numery (N6); daty podawane jawnie (`chwila`), żeby wynik nie zależał od zegara.
-- Styl PEP 8: `pycodestyle czarna_tawerna app.py tests`.
+- Styl PEP 8: `pycodestyle czarna_tawerna app.py app_pages tests`.
 
 ## Etap 3 - materiał do rozdziału 3 sprawozdania
 
@@ -476,6 +498,9 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 | numer `CT-RRRR-NNNN`, licznik bez zerowania odtwarzany z historii | czytelny dla klienta, unikalny „po wieki”, bez osobnego pliku licznika | numer od 1 w każdej sesji - powtarzałby się; licznik zerowany co rok - ryzyko pomyłki przy zmianie roku |
 | historia w JSON Lines, statystyki odtwarzane z historii | dopisywanie jednego wiersza bez przepisywania pliku; jedno źródło prawdy | jeden plik JSON - trzeba go przepisywać przy każdym zamówieniu; osobny plik statystyk - dwa źródła mogą się rozjechać; baza danych - zbędna przy tej skali |
 | obserwatorzy i numeracja we wspólnym obiekcie (`st.cache_resource`), zamówienie w sesji | jedna kuchnia i jedna historia dla wszystkich kiosków, ale każdy klient ma swój koszyk | obserwatorzy w sesji - każdy kiosk miałby własną kuchnię |
+| osobna strona obsługi `/obsluga` z jednym wspólnym hasłem, bez linku w kiosku | klient widzi tylko menu i koszyk; kuchnia i statystyki sprzedaży nie są dla klientów; jedno hasło wystarcza w małej tawernie i na pokazie | zakładki w kiosku (pierwsza wersja) - każdy klient widział utarg; konta pracowników z rolami - niepotrzebne przy jednej obsłudze; logowanie kontem Google (`st.login`) - nowa biblioteka i konfiguracja OAuth poza technologią z etapu 1 |
+| hasło jako skrót PBKDF2 w `st.secrets` | hasło nie trafia do repozytorium ani do kodu; skrót z solą, porównanie odporne na pomiar czasu | hasło otwartym tekstem w kodzie lub w Secrets - widać je po wycieku pliku lub w repozytorium |
+| pamięć zasobów zależna od wersji plików (`data_version()`) | po wdrożeniu zmiany w danych lub logice kiosk sam pokazuje nową wersję - bez tego Streamlit Cloud oddawał menu sprzed zmiany grup dodatków (2026-12-06) | ręczny restart aplikacji po każdym wdrożeniu; `ttl` w `st.cache_resource` - okresowo gubiłby Kambuz także bez zmian |
 | obserwatorzy w osobnym pakiecie `obserwatorzy` | `Order` nie importuje obserwatorów (W7.2); logika testowalna bez Streamlita | obserwatorzy w `interfejs` - mieszaliby logikę z warstwą sesji |
 
 ## Etap 2 - materiał do rozdziału 2 sprawozdania
@@ -522,5 +547,5 @@ Obrazki odtwarzają skrypty z `sprawozdanie/narzedzia/` (opis w tamtejszym `READ
 ## Otwarte decyzje
 
 - Zakres etapu 4 - po publikacji instrukcji; wtedy decyzja, które elementy wracają z poczekalni (statusy, panel obsługi, tablica statusów, paragon PDF, rozmiary).
-- Osobny widok obsługi (np. druga strona Streamlit) zamiast sekcji w widoku kiosku - gdy wróci panel obsługi.
+- Panel obsługi (statusy zamówień) - gdy wróci z poczekalni, trafi na stronę obsługi `/obsluga`.
 - Program lojalnościowy (Karta Załogi) i zestawy - czy wracają.

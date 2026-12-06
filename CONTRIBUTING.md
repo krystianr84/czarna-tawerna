@@ -41,7 +41,7 @@ Przed wysłaniem zmian:
 
 ```bash
 pytest
-pycodestyle czarna_tawerna app.py tests
+pycodestyle czarna_tawerna app.py app_pages tests
 ```
 
 ## Praca z repozytorium
