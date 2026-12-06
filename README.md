@@ -93,7 +93,7 @@ Coś nie działa? Zob. [Najczęstsze problemy](#najczęstsze-problemy).
 
 ## Technologia
 
-- Python 3.10+ (sprawdzone na 3.10, 3.11 i 3.14)
+- Python 3.10+ (sprawdzone na 3.10, 3.11, 3.14 i 3.15)
 - [Streamlit](https://streamlit.io/) 1.65+ - interfejs graficzny (starsze wersje nie obsługują części użytych funkcji)
 - pytest - testy jednostkowe
 - fpdf2 - pliki PDF (paragon - planowany)
@@ -273,7 +273,7 @@ dane/
 tests/                    testy pytest
 specs/czarna-tawerna/     specyfikacja SDD: requirements.md, design.md, tasks.md
 sprawozdanie/             generator DOCX, narzędzia i zasoby (w ZIP-ie tylko zrzut kiosku)
-sprawozdanie.pdf          sprawozdanie (tylko w ZIP-ie)
+E2_*.pdf                  sprawozdanie (tylko w ZIP-ie)
 .streamlit/config.toml    ustawienia Streamlit dla kiosku
 .devcontainer/            konfiguracja GitHub Codespaces
 .github/                  szablony zgłoszeń (Issues) i pull requestów

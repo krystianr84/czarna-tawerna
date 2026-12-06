@@ -96,11 +96,11 @@ Instrukcja: `req/etap2.md`. Funkcje etapu (menu, koszyk, fabryka, oddzielenie lo
 - [ ] 8.16 2.3 Oddzielenie logiki od interfejsu - Krystian Rutkowski - wersja robocza w generatorze (2026-11-02), do przeglądu
 - [ ] 8.17 2.4 Decyzje projektowe z rozważanymi alternatywami (kwoty, menu w JSON, pakiety, koszyk) - Katarzyna Pater - wersja robocza w generatorze (2026-11-02), do przeglądu
 - [x] 8.18 2.5 Zrzuty ekranu: kiosk z menu i koszykiem (`zrzut_kiosk_menu_koszyk.png`, Edge sterowany przez Playwright), wynik `pytest -v` (`zrzut_pytest.png`, obraz prawdziwego wyjścia polecenia) - w `sprawozdanie/zasoby/`, skrypty w `sprawozdanie/narzedzia/` - Krystian Rutkowski
-- [ ] 8.19 Rozdział 2 w generatorze `sprawozdanie/generuj_sprawozdanie.py` i eksport do `sprawozdanie.pdf` - Krystian Rutkowski - _N11_ (rozdział 2 jest w generatorze; `--robocza` zapisuje `programowanie2_sprawozdanie_robocza.docx`; zostaje przegląd, scalenie z DOCX z ręcznymi poprawkami i eksport)
+- [ ] 8.19 Rozdział 2 w generatorze `sprawozdanie/generuj_sprawozdanie.py` i eksport do `E2_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_ (rozdział 2 jest w generatorze; `--robocza` zapisuje `programowanie2_sprawozdanie_robocza.docx`; zostaje przegląd, scalenie z DOCX z ręcznymi poprawkami i eksport)
 
 ### Oddanie
 
-- [ ] 8.20 Archiwa `E2_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, `sprawozdanie.pdf`) bez `.venv/`, `__pycache__/`, `.pytest_cache/`; generator sprawozdania i DOCX nie wchodzą do archiwum (narzędzie, nie kod aplikacji) - Krystian Rutkowski - _N7_
+- [ ] 8.20 Archiwa `E2_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, sprawozdanie `E2_Nazwisko_Imie_nralbumu.pdf`) bez `.venv/`, `__pycache__/`, `.pytest_cache/`; generator sprawozdania i DOCX nie wchodzą do archiwum (narzędzie, nie kod aplikacji) - Krystian Rutkowski - _N7_
 - [ ] 8.21 Każda osoba wgrywa własne archiwum na platformę - cały zespół
 
 ## Do ustalenia po instrukcjach kolejnych etapów
