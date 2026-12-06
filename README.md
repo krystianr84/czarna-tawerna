@@ -86,7 +86,7 @@ Coś nie działa? Zob. [Najczęstsze problemy](#najczęstsze-problemy).
 - Menu w zakładkach kategorii (5 kategorii, 25 pozycji) wczytywane z pliku `dane/menu.json`.
 - Każda pozycja jako kafelek: grafika, nazwa, opis, rodzaj (napój / danie), oznaczenia (np. „wege”), cena.
 - Dodawanie do koszyka z wyborem ilości (1-20).
-- Dodatki („łupy”) w trzech grupach: do napojów, do jedzenia wytrawnego i do jedzenia słodkiego (razem 20); w oknie „Dobierz łupy” każdy dodatek od 0 do 5 razy, cena przeliczana na bieżąco.
+- Dodatki („łupy”) w pięciu grupach: do kaw, do napojów z Tortugi, do zimnych trunków, do jedzenia wytrawnego i do jedzenia słodkiego (razem 26, wspólne - np. syrop - pasują do kilku grup); w oknie „Dobierz łupy” każdy dodatek od 0 do 5 razy, cena przeliczana na bieżąco.
 - Koszyk w panelu bocznym: produkty z dodatkami, wartość, usuwanie pozycji.
 - Rabaty: 10% od zamówienia za co najmniej 150 zł i jeden kod rabatowy (`AHOJ15` - 15%, `SKARB10` - 10 zł); podsumowanie z wartością koszyka, rabatami i kwotą do zapłaty.
 - Składanie zamówienia: numer `CT-RRRR-NNNN`, data i godzina; potem zaczyna się nowe, puste zamówienie. Przy pustym koszyku przycisk „Zamawiam” jest nieaktywny.
@@ -223,7 +223,7 @@ Codespaces dla prywatnych repozytoriów korzysta z darmowego limitu godzin konta
 Przy aktywnym środowisku `.venv` (polecenia bez aktywacji są w sekcji [Uruchomienie z pliku ZIP](#uruchomienie-z-pliku-zip)):
 
 ```bash
-pytest                              # wszystkie testy (31)
+pytest                              # wszystkie testy (32)
 pytest tests/test_zamowienia.py     # jeden plik
 pytest -k test_suma_koszyka         # jeden test
 pytest -v                           # lista testów z wynikami

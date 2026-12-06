@@ -148,6 +148,10 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 - [x] 9.22 Testy `tests/test_obserwatorzy.py` (Kambuz, Dziennik do pliku, statystyki i numeracja po ponownym otwarciu) i `tests/test_tawerna.py` (nowe zamówienie po złożeniu) - _N6_
 - [x] 9.23 Wszystkie testy przechodzą (31, wymagane co najmniej 14), `pycodestyle` bez uwag; aktualizacja `README.md` (wzorce, struktura, dane) i `CLAUDE.md`; poczekalnia: usunąć z `POCZEKALNIA.md` przeniesione elementy - _N6, N9, N10_
 
+### Zmiany po pierwszych testach na żywo (2026-12-06)
+
+- [x] 9.33 Pięć grup dodatków zamiast trzech: osobne grupy dla napojów z Tortugi (miód, pomarańcza, cynamon, imbir, syrop, cukier) i zimnych trunków (mięta, limonka, mrożone owoce, syrop), bez mleka i shotu espresso; grupa `napoje` → `kawy`; `AddOn.grupy` (dodatek w kilku grupach, w pliku raz); test grup w `test_menu.py` - Wiktor Purgał (dane), Dariusz Lorenz (dekorator) - _W3.1-3.3_
+
 ### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
 
 - [ ] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz

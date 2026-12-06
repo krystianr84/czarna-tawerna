@@ -60,7 +60,8 @@ classDiagram
     class AddOn {
         id, nazwa
         cena: int
-        grupa: str
+        grupy: frozenset
+        fits(pozycja) bool
     }
     class Category {
         id, nazwa
@@ -84,10 +85,10 @@ classDiagram
     MenuItemFactory ..> MenuItem : tworzy
 ```
 
-- `AddOn` - dodatek („łup”), `dataclass(frozen=True)`, więc może być kluczem słownika. Pole `grupa`: `napoje`, `wytrawne` albo `slodkie`.
+- `AddOn` - dodatek („łup”), `dataclass(frozen=True)`, więc może być kluczem słownika. Pole `grupy` - zbiór grup, do których dodatek pasuje (`kawy`, `tortuga`, `zimne`, `wytrawne`, `slodkie`); np. syrop smakowy pasuje do kaw, Tortugi i zimnych trunków.
 - `MenuItem.grupa_dodatkow` - grupa dodatków pozycji albo `None` (pozycja bez dodatków). Pole jest opcjonalne z domyślnym `None`, więc istniejące konstruktory działają dalej.
 - Grupę ustala `load_menu()`: bierze `dodatki` z kategorii i nadpisuje je polem `dodatki` pozycji, jeśli jest (W3.2). Fabryka tylko przepisuje pole - jej sygnatura się nie zmienia.
-- `Menu.add_ons_for(pozycja)` - dodatki z grupy pozycji (W3.3); `Menu.add_on(id)` - `KeyError` dla nieznanego id.
+- `AddOn.fits(pozycja)` - czy grupa pozycji jest w `grupy`; korzystają z niego `Menu.add_ons_for(pozycja)` (dodatki do pokazania, W3.3) i dekorator (walidacja); `Menu.add_on(id)` - `KeyError` dla nieznanego id.
 
 ### Produkt z dodatkami (`personalizacja`) - Decorator
 
@@ -121,7 +122,7 @@ classDiagram
 
 - `BaseProduct(pozycja)` - sama pozycja z menu; `price()` to cena pozycji, `add_ons()` to pusta lista.
 - `AddOnDecorator(produkt, dodatek)` - owija dowolny `Product` i dokłada **jedną sztukę** dodatku: `price() = produkt.price() + dodatek.cena`, `add_ons() = produkt.add_ons() + [dodatek]`. Wielokrotny dodatek (W3.4) to kilka dekoratorów z tym samym `AddOn`, np. 2× shot espresso = dwie warstwy.
-- Walidacja w konstruktorze dekoratora (W3.6): dodatek z innej grupy niż `item.grupa_dodatkow` → `ValueError`; szósta sztuka tego samego dodatku (`MAX_SZTUK_DODATKU = 5`) → `ValueError`.
+- Walidacja w konstruktorze dekoratora (W3.6): dodatek, którego `grupy` nie zawierają `item.grupa_dodatkow` → `ValueError`; szósta sztuka tego samego dodatku (`MAX_SZTUK_DODATKU = 5`) → `ValueError`.
 - `Product.add_on_counts()` - `{AddOn: liczba sztuk}` w kolejności dokładania; `Product.description()` - „Latte Bosmana + 2× Shot espresso, Syrop smakowy” (sztuka pojedyncza bez „1×”, W3.7). Obie metody są w klasie bazowej i korzystają tylko z `item` i `add_ons()`.
 - `compose(pozycja, dodatki: Mapping[AddOn, int]) -> Product` - funkcja pomocnicza: `BaseProduct` owinięty odpowiednią liczbą dekoratorów.
 
@@ -367,12 +368,12 @@ sequenceDiagram
 ```json
 {
   "dodatki": [
-    {"id": "shot_espresso", "nazwa": "Shot espresso", "cena": 4, "grupa": "napoje"},
-    {"id": "dodatkowy_ser", "nazwa": "Dodatkowy ser", "cena": 3, "grupa": "wytrawne"},
-    {"id": "kulka_lodow", "nazwa": "Kulka lodów", "cena": 5, "grupa": "slodkie"}
+    {"id": "shot_espresso", "nazwa": "Shot espresso", "cena": 4, "grupy": ["kawy"]},
+    {"id": "syrop_smakowy", "nazwa": "Syrop smakowy", "cena": 3, "grupy": ["kawy", "tortuga", "zimne"]},
+    {"id": "dodatkowy_ser", "nazwa": "Dodatkowy ser", "cena": 3, "grupy": ["wytrawne"]}
   ],
   "kategorie": [
-    {"id": "kawy", "nazwa": "Kawy z ładowni", "dodatki": "napoje", "pozycje": ["…"]},
+    {"id": "kawy", "nazwa": "Kawy z ładowni", "dodatki": "kawy", "pozycje": ["…"]},
     {"id": "prowiant", "nazwa": "Prowiant z kambuza", "dodatki": "wytrawne", "pozycje": [
       {"id": "owsianka_majtka", "typ": "danie", "nazwa": "Owsianka Majtka",
        "opis": "…", "cena": 16, "dodatki": "slodkie"}
@@ -383,19 +384,19 @@ sequenceDiagram
 
 Dodatki (W3.1, ceny w zł):
 
-| Grupa `napoje` | Grupa `wytrawne` | Grupa `slodkie` |
-|---|---|---|
-| Mleko roślinne 3 | Dodatkowy ser 3 | Bita śmietana 3 |
-| Mleko bez laktozy 2 | Dodatkowe jajko 4 | Kulka lodów 5 |
-| Shot espresso 4 | Awokado 5 | Sos karmelowy 2 |
-| Syrop smakowy 3 | Łosoś 7 | Sos czekoladowy 2 |
-| Bita śmietana 3 | Sos Korsarza (ostry) 2 | Owoce sezonowe 4 |
-| Pianki marshmallow 2 | Bekon 5 | Orzechy 3 |
-| Cukier trzcinowy 0,50 | | Złoty pył 2 |
+| `kawy` | `tortuga` | `zimne` | `wytrawne` | `slodkie` |
+|---|---|---|---|---|
+| Mleko roślinne 3 | Miód 2 | Mięta 1 | Dodatkowy ser 3 | Bita śmietana 3 |
+| Mleko bez laktozy 2 | Plaster pomarańczy 1 | Plaster limonki 1 | Dodatkowe jajko 4 | Kulka lodów 5 |
+| Shot espresso 4 | Laska cynamonu 1 | Mrożone owoce 3 | Awokado 5 | Sos karmelowy 2 |
+| Syrop smakowy 3 | Imbir 2 | Syrop smakowy 3 | Łosoś 7 | Sos czekoladowy 2 |
+| Bita śmietana 3 | Syrop smakowy 3 | | Sos Korsarza (ostry) 2 | Owoce sezonowe 4 |
+| Pianki marshmallow 2 | Cukier trzcinowy 0,50 | | Bekon 5 | Orzechy 3 |
+| Cukier trzcinowy 0,50 | | | | Złoty pył 2 |
 
-Bita śmietana występuje w dwóch grupach jako dwa wpisy o różnych `id` (`bita_smietana_napoj`, `bita_smietana_deser`) - jeden dodatek należy do jednej grupy.
+Dodatki wspólne są w pliku raz, z kilkoma grupami: syrop smakowy (`kawy`, `tortuga`, `zimne`), cukier trzcinowy (`kawy`, `tortuga`), bita śmietana (`kawy`, `slodkie`) - razem 26 różnych dodatków. Napoje z Tortugi i zimne trunki celowo nie mają mleka ani shotu espresso (zmiana po pierwszych testach na żywo, 2026-12-06).
 
-Grupy kategorii: kawy, napoje z Tortugi, zimne trunki → `napoje`; prowiant → `wytrawne` (Owsianka Majtka, Rogalik Sternika → `slodkie`); skarby z kufra → `slodkie`.
+Grupy kategorii: kawy z ładowni → `kawy`; napoje z Tortugi → `tortuga`; zimne trunki → `zimne`; prowiant → `wytrawne` (Owsianka Majtka, Rogalik Sternika → `slodkie`); skarby z kufra → `slodkie`.
 
 ### `dane/rabaty.json`
 
@@ -441,12 +442,12 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 
 - pytest, testy w `tests/` - po jednym pliku na pakiet: `test_menu.py`, `test_personalizacja.py` (nowy), `test_zamowienia.py`, `test_obserwatorzy.py` (nowy), `test_tawerna.py`.
 - Fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`), `zasoby` (`open_tavern` z historią w `tmp_path`) i `tawerna`.
-- Etap 2 zostawił 12 testów; etap 3 dodaje 19 (razem 31, wymagane co najmniej 14 - N6):
+- Etap 2 zostawił 12 testów; etap 3 dodaje 20 (razem 32, wymagane co najmniej 14 - N6):
 
   | Plik | Nowe testy |
   |---|---|
   | `test_personalizacja.py` | cena z jednym dodatkiem; z kilkoma różnymi i powtórzonymi naraz (+ opis „2× …”); dodatek z innej grupy odrzucony; szósta sztuka odrzucona |
-  | `test_menu.py` | dodatki z grupy kategorii lub pozycji (nadpisanie dla owsianki) |
+  | `test_menu.py` | dodatki z grupy kategorii lub pozycji (nadpisanie dla owsianki); dodatek wspólny dla kilku grup, Tortuga i zimne trunki bez mleka i shotu |
 | `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod w katalogu; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
   | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii |
   | `test_tawerna.py` | błędny kod nie zmienia rabatów zamówienia; po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
@@ -468,7 +469,7 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 | Decyzja | Uzasadnienie | Rozważane alternatywy |
 |---|---|---|
 | dodatek jako dekorator jednej sztuki, powtórzenie = kolejna warstwa | jedna klasa dekoratora obsługuje dowolne kombinacje i powtórzenia; cena liczy się sama przez złożenie warstw | dekorator z polem `sztuk` - mniej warstw, ale dwie drogi na to samo; osobne klasy na kombinacje - eksplozja klas |
-| trzy grupy dodatków, grupa z kategorii z możliwością nadpisania w pozycji | prosta reguła dla klienta, a wyjątki (owsianka, rogalik) bez zmiany kodu | lista dopasowań przy każdym dodatku (jak w poczekalni) - dokładniejsza, ale trudniejsza w utrzymaniu |
+| pięć grup dodatków, grupa pozycji z kategorii z możliwością nadpisania, dodatek z listą grup | prosta reguła dla klienta, wyjątki (owsianka, rogalik) bez zmiany kodu; dodatek wspólny (syrop, bita śmietana) jest w pliku raz i liczy się w statystykach razem | trzy grupy (pierwsza wersja) - do grogu i lemoniady pasowało mleko i shot espresso; osobny wpis dodatku w każdej grupie - powtórzone dane i rozbite statystyki; lista dopasowań przy każdym dodatku (jak w poczekalni) - trudniejsza w utrzymaniu |
 | `Order` istnieje od początku sesji i zawiera koszyk | instrukcja wymaga powiadomień o dodaniu pozycji i zmianie rabatu, więc podmiot musi istnieć przed złożeniem | zamówienie tworzone z koszyka dopiero przy „Zamawiam” (poczekalnia) - wtedy nie ma kogo obserwować przed złożeniem |
 | dwie strategie w zamówieniu (rabat za kwotę, kod) w stałej kolejności | spełnia regułę „kody się nie łączą, kod łączy się z rabatem za kwotę” bez `if` na rodzaj | lista dowolnych strategii - łatwo złożyć dwa kody; jedna strategia łącząca - dodatkowa klasa i wzorzec spoza ustalonej czwórki |
 | kody rabatowe w `dane/rabaty.json` tworzone przez fabrykę z rejestrem | nowy kod bez zmiany kodu, nowy rodzaj rabatu bez zmiany istniejących klas; ta sama fabryka co dla menu | kody zapisane w kodzie; `if`/`match` po polu `typ` |

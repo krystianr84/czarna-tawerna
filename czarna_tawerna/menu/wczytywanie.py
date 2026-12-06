@@ -25,6 +25,7 @@ def load_menu(sciezka: Path, fabryka: MenuItemFactory | None = None) -> Menu:
                           for p in kat["pozycje"]])
         for kat in dane["kategorie"]
     ]
-    dodatki = [AddOn(id=d["id"], nazwa=d["nazwa"], cena=pln(d["cena"]), grupa=d["grupa"])
+    dodatki = [AddOn(id=d["id"], nazwa=d["nazwa"], cena=pln(d["cena"]),
+                     grupy=frozenset(d["grupy"]))
                for d in dane.get("dodatki", [])]
     return Menu(kategorie=kategorie, dodatki=dodatki)

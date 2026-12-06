@@ -4,7 +4,7 @@ Specyfikacja prowadzona metodą Spec-Driven Development: **wymagania** (ten plik
 
 Status: ustalenia z etapów 1-3. Instrukcja etapu 4 nie została jeszcze opublikowana, więc wymagania będą uzupełniane. Przypisanie wymagań do etapów - w sekcji „Wymagania etapów”.
 
-**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4); 31 testów. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
+**Stan kodu (2026-12-06):** projekt zawiera zakres etapów 2 i 3 (W0, W1, W3, W4, W5, W6.1-6.6, W7.1-7.7, W9 bez W9.4); 32 testy. Wymagania oznaczone „(poczekalnia)” są zaprojektowane i zaimplementowane w `../Projekt_poczekalnia/` (opis w `POCZEKALNIA.md`) i wrócą do projektu w etapie, którego instrukcja je obejmie.
 
 ## Notacja EARS
 
@@ -35,7 +35,7 @@ Czarna Tawerna to tawerna-kawiarnia w klimacie pirackim. System działa jak kios
 | Pozycja menu | napój lub danie z karty, z ceną bazową |
 | Rozmiar | rozmiar napoju: Szalupa 250 ml, Bryg 350 ml (+3 zł), Galeon 450 ml (+5 zł) (poczekalnia) |
 | Łup (dodatek) | płatny dodatek do pozycji, np. shot espresso, dodatkowy ser |
-| Grupa dodatków | dodatki do napojów, do jedzenia wytrawnego albo do jedzenia słodkiego; pozycja dostaje dodatki jednej grupy |
+| Grupa dodatków | kawy, napoje z Tortugi, zimne trunki, jedzenie wytrawne, jedzenie słodkie; pozycja ma jedną grupę, a dodatek może należeć do kilku grup (np. syrop smakowy) |
 | Produkt | pozycja menu z wybranymi dodatkami (każdy dodatek może wystąpić kilka razy) |
 | Koszyk | produkty wybrane przed złożeniem zamówienia |
 | Zamówienie | bieżące zamówienie klienta: koszyk i rabaty; po złożeniu dostaje numer oraz datę i godzinę i nie można go już zmieniać |
@@ -84,9 +84,9 @@ Etapy 1-3 nie wymagają rozmiarów, więc zostają w poczekalni. Projekt produkt
 
 **Historyjka:** Jako klient chcę dobrać dodatki do produktu, także kilka razy ten sam, żeby dopasować go do swojego gustu.
 
-1. `[Ubiquitous]` System POWINIEN oferować co najmniej 6 dodatków w trzech grupach: do napojów, do jedzenia wytrawnego i do jedzenia słodkiego; dodatki i ich ceny są w pliku `dane/menu.json` (obecnie 7 + 6 + 7).
+1. `[Ubiquitous]` System POWINIEN oferować co najmniej 6 dodatków w pięciu grupach: do kaw, do napojów z Tortugi, do zimnych trunków, do jedzenia wytrawnego i do jedzenia słodkiego; dodatki, ich ceny i grupy są w pliku `dane/menu.json` (obecnie 26 dodatków; w grupach 7, 6, 4, 6 i 7). Napoje z Tortugi i zimne trunki nie mają dodatków mlecznych ani shotu espresso (zmiana po pierwszych testach na żywo, 2026-12-06).
 2. `[Ubiquitous]` System POWINIEN przypisywać pozycji grupę dodatków wg jej kategorii, a pozycja może wskazać w `dane/menu.json` inną grupę (Owsianka Majtka i Rogalik Sternika - dodatki słodkie).
-3. `[Ubiquitous]` System POWINIEN pokazywać przy pozycji tylko dodatki z jej grupy.
+3. `[Ubiquitous]` System POWINIEN pokazywać przy pozycji tylko dodatki, do których grup należy grupa tej pozycji; dodatek wspólny dla kilku grup (np. syrop smakowy, bita śmietana) jest w pliku jeden raz.
 4. `[Ubiquitous]` System POWINIEN pozwalać łączyć dowolne dodatki z grupy pozycji i dodawać ten sam dodatek wielokrotnie, od 1 do 5 razy (np. 3× cukier trzcinowy, 2× shot espresso).
 5. `[Event-driven]` GDY klient doda dodatek, system POWINIEN doliczyć jego cenę do ceny produktu, tyle razy, ile razy go wybrano.
 6. `[Unwanted]` JEŚLI dodatek nie należy do grupy pozycji albo przekroczono limit 5 sztuk jednego dodatku, TO system POWINIEN odrzucić taki wybór z czytelnym komunikatem.

@@ -19,7 +19,7 @@ class MenuItem(ABC):
     cena: int  # w groszach
     kategoria_id: str
     oznaczenia: frozenset[str] = frozenset()
-    # grupa dodatków: „napoje”, „wytrawne”, „slodkie”; None - brak
+    # grupa dodatków, np. „kawy”; None - pozycja bez dodatków
     grupa_dodatkow: str | None = None
 
     @abstractmethod
@@ -45,15 +45,19 @@ class Dish(MenuItem):
 
 @dataclass(frozen=True)
 class AddOn:
-    """Dodatek („łup”) dokładany do pozycji z tej samej grupy.
+    """Dodatek („łup”) dokładany do pozycji z pasującej grupy.
 
+    Jeden dodatek może pasować do kilku grup (np. syrop smakowy).
     Niezmienny, więc może być kluczem słownika (liczba sztuk).
     """
 
     id: str
     nazwa: str
     cena: int  # w groszach
-    grupa: str
+    grupy: frozenset[str]
+
+    def fits(self, pozycja: MenuItem) -> bool:
+        return pozycja.grupa_dodatkow in self.grupy
 
 
 @dataclass
@@ -85,4 +89,4 @@ class Menu:
 
     def add_ons_for(self, pozycja: MenuItem) -> list[AddOn]:
         """Dodatki z grupy pozycji (pusta lista, gdy ich nie ma)."""
-        return [d for d in self.dodatki if d.grupa == pozycja.grupa_dodatkow]
+        return [d for d in self.dodatki if d.fits(pozycja)]

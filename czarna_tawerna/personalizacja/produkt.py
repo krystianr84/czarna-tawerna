@@ -72,7 +72,7 @@ class AddOnDecorator(Product):
     """Dekorator - owija produkt i dokłada jedną sztukę dodatku."""
 
     def __init__(self, produkt: Product, dodatek: AddOn) -> None:
-        if dodatek.grupa != produkt.item.grupa_dodatkow:
+        if not dodatek.fits(produkt.item):
             raise ValueError(f"{dodatek.nazwa} nie pasuje do: {produkt.item.nazwa}")
         if produkt.add_on_counts().get(dodatek, 0) >= MAX_SZTUK_DODATKU:
             raise ValueError(f"{dodatek.nazwa}: najwyżej {MAX_SZTUK_DODATKU} sztuk")

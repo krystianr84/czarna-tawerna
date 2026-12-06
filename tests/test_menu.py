@@ -59,10 +59,25 @@ def test_nowa_kategoria_i_danie_wymagaja_tylko_zmiany_pliku_menu(tmp_path):
 def test_dodatki_z_grupy_kategorii_lub_pozycji(menu):
     latte, tost = menu.item("latte_bosmana"), menu.item("tost_kartografa")
     owsianka = menu.item("owsianka_majtka")  # prowiant, ale dodatki słodkie
-    assert len(menu.dodatki) == 20
+    assert len(menu.dodatki) == 26
     assert (latte.grupa_dodatkow, tost.grupa_dodatkow, owsianka.grupa_dodatkow) == (
-        "napoje", "wytrawne", "slodkie")
+        "kawy", "wytrawne", "slodkie")
     assert len(menu.add_ons_for(latte)) == 7
     assert "Łosoś" in [d.nazwa for d in menu.add_ons_for(tost)]
     assert "Kulka lodów" in [d.nazwa for d in menu.add_ons_for(owsianka)]
     assert menu.add_on("shot_espresso").cena == 400
+
+
+def test_dodatek_wspolny_dla_grup_a_tortuga_i_zimne_bez_mleka(menu):
+    grog, lemoniada = menu.item("grog_bosmana"), menu.item("lemoniada_syreny")
+    tortuga = [d.id for d in menu.add_ons_for(grog)]
+    zimne = [d.id for d in menu.add_ons_for(lemoniada)]
+    assert tortuga == ["syrop_smakowy", "cukier_trzcinowy", "miod", "plaster_pomaranczy",
+                       "laska_cynamonu", "imbir"]
+    assert zimne == ["syrop_smakowy", "mieta", "plaster_limonki", "mrozone_owoce"]
+    for bez_mleka in ("mleko_roslinne", "shot_espresso", "bita_smietana"):
+        assert bez_mleka not in tortuga + zimne
+    # syrop smakowy jest w pliku raz, a pasuje do trzech grup
+    syrop = menu.add_on("syrop_smakowy")
+    assert syrop.grupy == {"kawy", "tortuga", "zimne"}
+    assert [d.id for d in menu.dodatki].count("syrop_smakowy") == 1
