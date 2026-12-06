@@ -1,0 +1,42 @@
+classDiagram
+    direction TB
+    class Order {
+        _rabat_za_kwote: DiscountStrategy
+        _kod: DiscountStrategy | None
+        set_code(strategia)
+        applied_discounts() list
+        discount() int
+        amount_due() int
+    }
+    class DiscountStrategy {
+        <<abstract>>
+        description* str
+        discount(kwota)* int
+    }
+    Order o-- DiscountStrategy : kontekst
+    DiscountStrategy <|-- NoDiscount
+    DiscountStrategy <|-- ThresholdDiscount
+    DiscountStrategy <|-- CodePercentageDiscount
+    DiscountStrategy <|-- CodeAmountDiscount
+    class ThresholdDiscount {
+        prog: int
+        procent: int
+    }
+    class CodePercentageDiscount {
+        kod: str
+        procent: int
+    }
+    class CodeAmountDiscount {
+        kod: str
+        kwota: int
+    }
+    class DiscountFactory {
+        register(typ, konstruktor)
+        create(dane) DiscountStrategy
+    }
+    class DiscountCatalog {
+        rabat_za_kwote
+        code(kod) DiscountStrategy
+    }
+    DiscountFactory ..> DiscountStrategy : tworzy
+    DiscountCatalog o-- DiscountStrategy

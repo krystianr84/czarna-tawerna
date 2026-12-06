@@ -6,6 +6,7 @@ Bez --nadpisz skrypt nie nadpisze istniejącego pliku, żeby nie skasować ręcz
 Z --robocza zapisuje wersję roboczą do osobnego pliku (zawsze nadpisywanego).
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
 
-ETAP = 2
+ETAP = 3
 KATALOG = Path(__file__).parent
 WYJSCIE = KATALOG / "programowanie2_sprawozdanie.docx"
 WYJSCIE_ROBOCZE = KATALOG / "programowanie2_sprawozdanie_robocza.docx"
@@ -99,21 +100,20 @@ ROZMIARY = [
     ("Galeon", "450 ml", "+5 zł"),
 ]
 
+# dodatki (łupy) jak w aplikacji - z dane/menu.json; grupy opisane słowami
+GRUPY_DODATKOW = {"kawy": "kawy", "tortuga": "napoje z Tortugi", "zimne": "zimne trunki",
+                  "wytrawne": "prowiant", "slodkie": "desery, owsianka, rogalik"}
+PLIK_MENU = KATALOG.parent / "dane" / "menu.json"
+
+
+def zl(cena):
+    """Cena dodatku z pliku menu (w złotych) jako „+3 zł” albo „+0,50 zł”."""
+    return f"+{cena:g} zł".replace(".", ",") if cena % 1 == 0 else f"+{cena:.2f} zł".replace(".", ",")
+
+
 # (nazwa, do czego, cena)
-LUPY = [
-    ("Mleko roślinne", "napoje mleczne", "+3 zł"),
-    ("Mleko bez laktozy", "napoje mleczne", "+2 zł"),
-    ("Dodatkowy shot espresso", "napoje kawowe", "+4 zł"),
-    ("Syrop smakowy", "napoje", "+3 zł"),
-    ("Bita śmietana", "napoje, desery", "+3 zł"),
-    ("Pianki marshmallow", "czekolada, mokka", "+2 zł"),
-    ("Posypka", "napoje", "+1 zł"),
-    ("Złoty pył (jadalny brokat)", "napoje, desery", "+2 zł"),
-    ("Kulka lodów", "desery, zimne trunki", "+5 zł"),
-    ("Dodatkowe jajko", "Tost Kartografa", "+4 zł"),
-    ("Podwójne awokado", "Tost Kartografa", "+5 zł"),
-    ("Podwójny łosoś", "Bajgiel Przemytnika", "+7 zł"),
-]
+LUPY = [(d["nazwa"], ", ".join(GRUPY_DODATKOW[g] for g in d["grupy"]), zl(d["cena"]))
+        for d in json.loads(PLIK_MENU.read_text(encoding="utf-8"))["dodatki"]]
 
 
 # --- pomocnicze -------------------------------------------------------------------
@@ -162,6 +162,32 @@ def rysunek(doc, plik, szerokosc_cm, podpis):
     return podp
 
 
+def rysunki_obok(doc, rysunki):
+    """Kilka obrazków w jednym rzędzie (tabela bez obramowania), każdy z podpisem.
+
+    rysunki - lista (plik, szerokość obrazka w cm, podpis).
+    """
+    t = doc.add_table(rows=1, cols=len(rysunki))
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+    nie_dziel = OxmlElement("w:cantSplit")
+    t.rows[0]._tr.get_or_add_trPr().append(nie_dziel)
+    for kom, (plik, szerokosc_cm, podpis) in zip(t.rows[0].cells, rysunki):
+        kom.width = Cm(szerokosc_cm + 0.6)
+        kom.vertical_alignment = WD_ALIGN_VERTICAL.BOTTOM
+        p = kom.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.keep_with_next = True
+        p.add_run().add_picture(str(ZASOBY / plik), width=Cm(szerokosc_cm))
+        podp = kom.add_paragraph()
+        podp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        podp.paragraph_format.space_after = Pt(4)
+        run = podp.add_run(bez_sierotek(podpis))
+        run.italic, run.font.size = True, Pt(10)
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
+    return t
+
+
 def listing(doc, kod, podpis):
     """Fragment kodu: czcionka o stałej szerokości na jasnym tle, z podpisem."""
     podp = akapit(doc, podpis, size=Pt(10), italic=True)
@@ -173,6 +199,7 @@ def listing(doc, kod, podpis):
     p.paragraph_format.line_spacing = 1.0
     p.paragraph_format.space_after = Pt(10)
     p.paragraph_format.left_indent = Cm(0.3)
+    p.paragraph_format.keep_together = True  # listing nie dzieli się między strony
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
     shd.set(qn("w:color"), "auto")
@@ -222,6 +249,7 @@ def tabela(doc, wiersze, szerokosci, pogrubiona_kolumna=None, wyrownanie=None, w
                 p.alignment = wyr
                 p.paragraph_format.space_after = Pt(0)
                 p.paragraph_format.line_spacing = 1.0
+                p.paragraph_format.keep_with_next = r == 0  # nagłówek nie zostaje sam
                 run = p.add_run(linia)
                 run.font.size = ROZMIAR_TABELI
                 run.bold = r == 0 or c == pogrubiona_kolumna
@@ -358,6 +386,8 @@ def rozdzial_1(doc):
     doc.add_heading("1.4. Wstępne menu", level=2)
     akapit(doc, "Menu obejmuje pięć kategorii i 25 pozycji, a także rozmiary napojów i dodatki. "
                 "Ceny napojów podano dla rozmiaru Szalupa; większe rozmiary i dodatki zwiększają cenę. "
+                "Rozmiary zostaną dodane do aplikacji w kolejnym etapie; listę dodatków zaktualizowano "
+                "w etapie 3 - tabela pokazuje dodatki, które są w aplikacji (punkt 3.2). "
                 "Espresso Kapitana występuje tylko w rozmiarach Szalupa i Bryg, a prowiant i desery nie mają "
                 "rozmiarów. Oznaczenia: wege - pozycja wegańska, ostre - pozycja pikantna; wszystkie napoje "
                 "są bezalkoholowe.")
@@ -429,8 +459,8 @@ def rozdzial_2(doc):
     tytul.paragraph_format.page_break_before = True
     akapit(doc, "W etapie 2 powstała pierwsza działająca wersja aplikacji. Klient przegląda w kiosku menu "
                 "podzielone na kategorie, dodaje pozycje do koszyka w wybranej ilości, usuwa je i widzi "
-                "wartość koszyka. Kod obejmuje zakres tego etapu: rozmiary napojów, łupy, promocje "
-                "i składanie zamówienia ze śledzeniem statusu zostaną dodane w kolejnych etapach. Zgodnie "
+                "wartość koszyka. Kod obejmuje zakres tego etapu: łupy, rabaty i składanie zamówienia "
+                "opisuje rozdział 3, a rozmiary napojów i śledzenie statusu zostaną dodane w kolejnym etapie. Zgodnie "
                 "z konwencją Pythona (PEP 8) nazwy klas, metod i funkcji są po angielsku, a nazwy pól, "
                 "zmiennych i modułów oraz komentarze - po polsku.")
 
@@ -470,7 +500,7 @@ def rozdzial_2(doc):
         ("Drink, Dish", "konkretne produkty fabryki; tworzą je funkcje _create_drink i _create_dish"),
         ("load_menu()", "klient fabryki - czyta plik JSON i dla każdej pozycji wywołuje create(); "
                         "nie zna klas Drink i Dish"),
-        ("Tavern, app.py", "korzystają z gotowego obiektu Menu; nie tworzą pozycji samodzielnie"),
+        ("Tavern, interfejs", "korzystają z gotowego obiektu Menu; nie tworzą pozycji samodzielnie"),
     ], [4.0, 13.0], pogrubiona_kolumna=0)
     akapit(doc, "Wariant z rejestrem odpowiada problemowi projektu: dane opisują rodzaj pozycji kluczem, więc "
                 "potrzebne jest jedno miejsce, które zamienia klucz na klasę. Klasyczna metoda wytwórcza "
@@ -518,7 +548,9 @@ def rozdzial_2(doc):
                 "zgłaszają wyjątek `ValueError`, a brak pozycji o podanym identyfikatorze - `KeyError`. "
                 "Interfejs nie dopuszcza do takich sytuacji, np. pole ilości przyjmuje tylko wartości od 1 "
                 "do 20. Dzięki temu podziałowi całą logikę można testować bez uruchamiania interfejsu, "
-                "a interfejs można by wymienić bez zmian w logice.")
+                "a interfejs można by wymienić bez zmian w logice. W etapie 3 interfejs podzielono na "
+                "plik `app.py` (punkt wejścia) i dwie strony w katalogu `app_pages/` - kiosk dla klienta "
+                "i stronę obsługi (punkt 3.6); zasada podziału na logikę i interfejs się nie zmieniła.")
 
     # --- 2.4 ---------------------------------------------------------------------
     doc.add_heading("2.4. Decyzje projektowe", level=2)
@@ -569,11 +601,378 @@ def rozdzial_2(doc):
                 "grafik opisuje też plik `ZRODLA.md` w katalogu z grafikami.")
     rysunek(doc, "zrzut_kiosk_menu_koszyk.png", 17.0,
             "Rys. 2.2. Kiosk Czarnej Tawerny - menu i koszyk")
-    akapit(doc, "Rysunek 2.3 przedstawia wynik testów jednostkowych. Projekt ma 12 testów w trzech plikach: "
+    akapit(doc, "Rysunek 2.3 przedstawia wynik testów jednostkowych z etapu 2: 12 testów w trzech plikach: "
                 "`test_menu.py` (menu i fabryka), `test_zamowienia.py` (koszyk i dokładność kwot) oraz "
                 "`test_tawerna.py` (stan sesji kiosku). Cztery z nich sprawdzają przypadki błędne, a każdy test "
                 "porównuje konkretny wynik z oczekiwanym. Wszystkie testy przechodzą.")
     rysunek(doc, "zrzut_pytest.png", 17.0, "Rys. 2.3. Wynik testów jednostkowych (pytest -v)")
+
+
+LISTING_DEKORATORA = '''
+class AddOnDecorator(Product):
+    def __init__(self, produkt: Product, dodatek: AddOn) -> None:
+        if not dodatek.fits(produkt.item):
+            raise ValueError(f"{dodatek.nazwa} nie pasuje do: "
+                             f"{produkt.item.nazwa}")
+        if produkt.add_on_counts().get(dodatek, 0) >= MAX_SZTUK_DODATKU:
+            raise ValueError(f"{dodatek.nazwa}: najwyżej "
+                             f"{MAX_SZTUK_DODATKU} sztuk")
+        self._produkt = produkt
+        self._dodatek = dodatek
+
+    def price(self) -> int:
+        return self._produkt.price() + self._dodatek.cena
+
+    def add_ons(self) -> list[AddOn]:
+        return self._produkt.add_ons() + [self._dodatek]
+
+
+def compose(pozycja: MenuItem,
+            dodatki: Mapping[AddOn, int] | None = None) -> Product:
+    produkt: Product = BaseProduct(pozycja)
+    for dodatek, sztuki in (dodatki or {}).items():
+        for _ in range(sztuki):
+            produkt = AddOnDecorator(produkt, dodatek)
+    return produkt
+'''
+
+LISTING_RABATOW = '''
+def applied_discounts(self) -> list[AppliedDiscount]:
+    kwota, wynik = self.total(), []
+    for strategia in (self._rabat_za_kwote, self._kod or NoDiscount()):
+        rabat = min(strategia.discount(kwota), kwota)  # nie poniżej 0 zł
+        if rabat:
+            wynik.append(AppliedDiscount(strategia.description, rabat))
+        kwota -= rabat
+    return wynik
+'''
+
+LISTING_NOWY_RABAT = '''
+class CodeCentsDiscount(DiscountStrategy):
+    """Kod rabatowy: grosze gratis (kwota zaokrąglona w dół do złotówki)."""
+
+    def __init__(self, kod: str) -> None:
+        self.kod = kod
+
+    def discount(self, kwota: int) -> int:
+        return kwota % 100
+
+    @property
+    def description(self) -> str:
+        return f"Kod {self.kod} (grosze gratis)"
+
+# open_tavern(): rejestracja nowego typu i przekazanie fabryki
+fabryka = DiscountFactory()
+fabryka.register("kod_grosze",
+                 lambda d: CodeCentsDiscount(normalize_code(d["kod"])))
+rabaty = load_discounts(katalog_danych / "rabaty.json", fabryka)
+
+# dane/rabaty.json, lista "kody":
+{"typ": "kod_grosze", "kod": "GROSZE"}
+'''
+
+LISTING_OBSERWATORA = '''
+class Order:
+    def add_observer(self, obserwator: OrderObserver) -> None:
+        self._obserwatorzy.append(obserwator)
+
+    def _notify(self, zdarzenie: OrderEvent) -> None:
+        for obserwator in list(self._obserwatorzy):
+            obserwator.update(self, zdarzenie)
+
+    def place(self, numeracja: OrderNumbering, chwila: datetime) -> None:
+        self._check_open()
+        if self.is_empty():
+            raise ValueError("Nie można złożyć pustego zamówienia")
+        self.numer = numeracja.next_number(chwila.year)
+        self.data_zlozenia = chwila
+        self._notify(OrderEvent.ZLOZONO)
+
+
+class Galley(OrderObserver):
+    def update(self, zamowienie: Order, zdarzenie: OrderEvent) -> None:
+        if zdarzenie is OrderEvent.ZLOZONO:
+            self._zamowienia.append(zamowienie)
+'''
+
+LISTING_HISTORII = '''
+{"numer": "CT-2026-0002", "data": "2026-12-06T23:50:02",
+ "pozycje": [{"id": "grog_bosmana", "nazwa": "Grog Bosmana",
+              "opis": "Grog Bosmana + 2× Miód",
+              "dodatki": [{"id": "miod", "nazwa": "Miód", "sztuk": 2}],
+              "ilosc": 2, "cena": 1800, "wartosc": 3600}],
+ "wartosc": 3600,
+ "rabaty": [{"opis": "Kod SKARB10 (−10 zł)", "kwota": 1000}],
+ "do_zaplaty": 2600}
+'''
+
+# hasło strony obsługi do punktu 3.6 - w pliku poza repozytorium (publiczne repo
+# nie może go zdradzać; to samo hasło działa w Streamlit Cloud)
+PLIK_HASLA = KATALOG / "haslo_obslugi.txt"
+HASLO_OBSLUGI = (PLIK_HASLA.read_text(encoding="utf-8").strip() if PLIK_HASLA.exists()
+                 else "[uzupełnij - brak sprawozdanie/haslo_obslugi.txt]")
+
+
+def podpis_tabeli(doc, tekst):
+    podpis = akapit(doc, tekst, size=Pt(10), italic=True)
+    podpis.paragraph_format.keep_with_next = True
+    podpis.paragraph_format.space_after = Pt(2)
+
+
+def rozdzial_3(doc):
+    tytul = doc.add_heading("3. Dodatki, rabaty i składanie zamówienia", level=1)
+    tytul.paragraph_format.page_break_before = True
+    akapit(doc, "W etapie 3 kiosk pozwala dobrać do pozycji dodatki („łupy”) w dowolnych ilościach, "
+                "naliczyć rabaty, złożyć zamówienie z numerem, datą i godziną oraz przekazać je kuchni, "
+                "dziennikowi i statystykom sprzedaży. W kodzie pracują teraz wszystkie cztery wzorce "
+                "przyjęte przez zespół: Fabryka (z etapu 2, teraz także dla rabatów), Dekorator, "
+                "Strategia i Obserwator. Interfejs dostał drugą stronę - stronę obsługi z hasłem, "
+                "na której pracownik widzi Kambuz i Statystyki (punkt 3.6).")
+
+    # --- 3.1 ---------------------------------------------------------------------
+    doc.add_heading("3.1. Diagram klas", level=2)
+    akapit(doc, "Rysunek 3.1 przedstawia wszystkie klasy logiki aplikacji i powiązania między nimi. "
+                "Żeby diagram zmieścił się na stronie, pokazuje same nazwy klas; pola i metody klas "
+                "każdego wzorca przedstawiają rysunki 3.2-3.4 w kolejnych punktach.")
+    rysunek(doc, "diagram_klas_etap3.png", 17.0,
+            "Rys. 3.1. Diagram klas logiki aplikacji (etap 3) - przegląd")
+    akapit(doc, "W porównaniu z etapem 2 doszły dwa pakiety i kilka nowych klas. Zależności między "
+                "pakietami nadal idą w jedną stronę:")
+    tabela(doc, [
+        ("Pakiet", "Nowe w etapie 3", "Zależy od"),
+        ("interfejs", "SharedResources (zasoby wspólne dla kiosków), open_tavern(); Tavern trzyma "
+                      "bieżące Order", "obserwatorzy, zamowienia, personalizacja, menu"),
+        ("obserwatorzy", "Galley (Kambuz), Logbook (dziennik pokładowy), SalesStats (statystyki), "
+                         "order_record()", "zamowienia"),
+        ("zamowienia", "Order, OrderEvent, OrderObserver, OrderNumbering; strategie rabatów, "
+                       "DiscountFactory, DiscountCatalog", "personalizacja, pieniadze"),
+        ("personalizacja", "Product, BaseProduct, AddOnDecorator, compose()", "menu"),
+        ("menu", "AddOn, pole grupa_dodatkow w MenuItem, Menu.add_ons_for()", "pieniadze"),
+    ], [3.0, 10.0, 4.0], pogrubiona_kolumna=0)
+    akapit(doc, "Wpis koszyka `CartItem` wskazuje teraz produkt (`Product`), a nie samą pozycję menu - "
+                "dzięki temu koszyk, zamówienie, rabaty i obserwatorzy nie muszą wiedzieć, czy "
+                "pozycja ma dodatki. Koszyk jest częścią zamówienia `Order`, które istnieje od początku "
+                "sesji klienta.")
+
+    # --- 3.2 ---------------------------------------------------------------------
+    doc.add_heading("3.2. Dekorator w projekcie", level=2)
+    akapit(doc, "**Problem.** Cena i opis produktu zależą od wybranych dodatków, a klient może je dowolnie "
+                "łączyć i powtarzać, np. Latte Bosmana z dwoma shotami espresso i syropem. Do kaw pasuje "
+                "7 dodatków, każdy w liczbie od 0 do 5 sztuk, co daje 6⁷ = 279 936 wariantów jednej kawy. "
+                "Gdyby każda kombinacja pozycji i dodatków była osobną klasą (np. „LatteZSyropem”), "
+                "liczba klas rosłaby wykładniczo z każdym nowym dodatkiem, "
+                "a zmiana ceny dodatku wymagałaby poprawek w tysiącach miejsc.")
+    akapit(doc, "**Rozwiązanie.** Każda sztuka dodatku to osobna warstwa - obiekt `AddOnDecorator`, który "
+                "owija dowolny produkt i ma ten sam interfejs co on. Metoda `price()` warstwy zwraca cenę "
+                "owiniętego produktu powiększoną o cenę dodatku, a `add_ons()` - listę dodatków produktu "
+                "z dopisanym swoim. Powtórzony dodatek to po prostu kilka warstw z tym samym `AddOn`. "
+                "Opis „Latte Bosmana + 2× Shot espresso, Syrop smakowy” oraz liczby sztuk tworzy klasa "
+                "bazowa `Product` na podstawie `add_ons()`, więc dekorator nie musi ich znać.")
+    rysunek(doc, "diagram_dekorator.png", 15.0, "Rys. 3.2. Klasy Dekoratora (pakiet personalizacja)")
+    podpis_tabeli(doc, "Tabela 3.1. Role klas we wzorcu Dekorator")
+    tabela(doc, [
+        ("Rola we wzorcu", "Klasa", "Zadanie"),
+        ("komponent", "Product (ABC)", "wspólny interfejs: item, price(), add_ons(), description()"),
+        ("komponent konkretny", "BaseProduct", "sama pozycja z menu; cena pozycji, brak dodatków"),
+        ("dekorator", "AddOnDecorator", "owija produkt i dokłada jedną sztukę dodatku; sprawdza, czy "
+                                        "dodatek pasuje i czy nie ma już 5 sztuk"),
+        ("dane dekoratora", "AddOn", "dodatek z pliku menu: nazwa, cena, grupy, do których pasuje"),
+        ("klient", "compose(), Tavern", "składa produkt z wyboru klienta; koszyk i zamówienie znają tylko "
+                                        "Product"),
+    ], [3.6, 3.6, 9.8], pogrubiona_kolumna=0)
+    listing(doc, LISTING_DEKORATORA,
+            "Listing 3.1. Dekorator dodatku i składanie produktu (personalizacja/produkt.py, fragment)")
+    akapit(doc, "Przykład: `compose(latte, {shot: 2, syrop: 1})` tworzy trzy warstwy wokół "
+                "`BaseProduct(latte)`; cena to 15 zł + 4 zł + 4 zł + 3 zł = 26 zł (rysunek 3.5). "
+                "Dodatki są podzielone na pięć grup: kawy, napoje z Tortugi, zimne trunki, prowiant "
+                "wytrawny i słodkie. Pozycja dziedziczy grupę po kategorii (pole `dodatki` w pliku menu), "
+                "a pojedyncza pozycja może ją nadpisać - owsianka i rogalik dostają dodatki słodkie. "
+                "Dodatek może należeć do kilku grup, np. syrop smakowy pasuje do kaw, Tortugi i zimnych "
+                "trunków. Okno „Dobierz łupy” pokazuje tylko dodatki z grupy pozycji (`Menu.add_ons_for()`), "
+                "a dekorator i tak odrzuca dodatek spoza grupy - reguły pilnuje logika, nie interfejs.")
+    akapit(doc, "**Rozszerzanie.** Nowy dodatek to wpis w pliku `dane/menu.json` - kod się nie zmienia. "
+                "Nowy rodzaj modyfikacji produktu (np. rozmiar napoju planowany w kolejnym etapie) to "
+                "kolejna podklasa `Product`; koszyk, rabaty, zamówienie i obserwatorzy pozostaną bez zmian, "
+                "bo korzystają tylko z interfejsu `Product`.")
+
+    # --- 3.3 ---------------------------------------------------------------------
+    doc.add_heading("3.3. Strategia w projekcie", level=2)
+    akapit(doc, "**Problem.** Tawerna ma kilka rodzajów rabatu liczonych na różne sposoby: 10% za "
+                "zamówienie od 150 zł, kod procentowy (AHOJ15 - 15%) i kod kwotowy (SKARB10 - 10 zł). "
+                "Kody rabatowe nie łączą się ze sobą, ale kod łączy się z rabatem za kwotę. Lista rodzajów "
+                "ma rosnąć bez zmian w kodzie zamówienia.")
+    akapit(doc, "**Rozwiązanie.** Abstrakcyjna klasa `DiscountStrategy` ma metodę `discount(kwota)`, która "
+                "zwraca kwotę rabatu w groszach, oraz właściwość `description` z opisem do podsumowania. "
+                "Każdy rodzaj rabatu to podklasa licząca rabat po swojemu. Zamówienie (kontekst) trzyma "
+                "dwie strategie: rabat za kwotę i kod klienta (albo `None`, gdy klient nie podał kodu - "
+                "wtedy w obliczeniach zastępuje go `NoDiscount`). Kwotę do zapłaty liczy pętla z listingu "
+                "3.2: najpierw rabat za kwotę, potem kod od kwoty już pomniejszonej.")
+    rysunek(doc, "diagram_strategia.png", 13.0, "Rys. 3.3. Klasy Strategii (pakiet zamowienia)")
+    podpis_tabeli(doc, "Tabela 3.2. Role klas we wzorcu Strategia")
+    tabela(doc, [
+        ("Rola we wzorcu", "Klasa", "Zadanie"),
+        ("strategia", "DiscountStrategy (ABC)", "wspólny interfejs: discount(kwota), description"),
+        ("strategie konkretne", "ThresholdDiscount", "procent od kwoty, gdy zamówienie osiąga próg; "
+                                                     "poniżej progu zwraca 0"),
+        ("", "CodePercentageDiscount", "kod rabatowy - procent od kwoty (zaokrąglenie w dół do grosza)"),
+        ("", "CodeAmountDiscount", "kod rabatowy - stała kwota"),
+        ("", "NoDiscount", "brak rabatu - zawsze 0"),
+        ("kontekst", "Order", "trzyma strategie i liczy applied_discounts(), discount(), amount_due()"),
+        ("tworzenie (Fabryka)", "DiscountFactory, DiscountCatalog", "tworzą strategie z pliku "
+                                                                     "dane/rabaty.json; katalog wyszukuje kod"),
+    ], [3.6, 4.6, 8.8], pogrubiona_kolumna=0)
+    listing(doc, LISTING_RABATOW, "Listing 3.2. Naliczanie rabatów w zamówieniu (zamowienia/zamowienie.py)")
+    akapit(doc, "Kod nie sprawdza rodzaju rabatu: pętla wywołuje na każdej strategii tę samą metodę "
+                "`discount()`. Jedyny warunek, `if rabat`, sprawdza kwotę (żeby nie pokazywać pozycji "
+                "„−0 zł”), a nie klasę obiektu. Przykład z rysunku 3.6: koszyk 157 zł, rabat za kwotę "
+                "−15,70 zł, kod AHOJ15 liczony od 141,30 zł daje −21,19 zł, do zapłaty 120,11 zł. Błędny "
+                "kod obsługuje katalog: `DiscountCatalog.code()` zgłasza `ValueError` z treścią "
+                "„Nieznany kod rabatowy”, kiosk pokazuje ją pod polem kodu, a zamówienie się nie zmienia.")
+    akapit(doc, "**Nowy rabat** dodaje się w trzech krokach (listing 3.3): nowa podklasa `DiscountStrategy`, "
+                "rejestracja jej typu w fabryce metodą `register()` i wpis w pliku `dane/rabaty.json`. "
+                "Klasa `Order`, istniejące strategie, kod fabryki i interfejs się nie zmieniają, bo "
+                "zamówienie zna tylko abstrakcję `DiscountStrategy`, a kiosk tylko wyświetla opisy "
+                "i kwoty. Jedyne dopisane miejsce to funkcja `open_tavern()`, która składa aplikację "
+                "i przekazuje fabrykę do `load_discounts()`. To zasada otwarte-zamknięte (Open/Closed): "
+                "kod jest otwarty na nowe rodzaje rabatów i zamknięty na zmiany.")
+    listing(doc, LISTING_NOWY_RABAT, "Listing 3.3. Przykład dodania nowego rodzaju rabatu (nie ma go w projekcie)")
+
+    # --- 3.4 ---------------------------------------------------------------------
+    doc.add_heading("3.4. Obserwator w projekcie", level=2)
+    akapit(doc, "**Problem.** Złożone zamówienie musi trafić do kuchni, zapisać się w historii i zwiększyć "
+                "statystyki sprzedaży. Gdyby zamówienie wywoływało te klasy bezpośrednio, każda nowa "
+                "reakcja (np. paragon PDF) wymagałaby zmiany klasy `Order`.")
+    akapit(doc, "**Podmiotem** jest bieżące zamówienie `Order`. Trzyma listę obiektów typu `OrderObserver` "
+                "i po każdym zdarzeniu wywołuje na każdym z nich `update(zamowienie, zdarzenie)`. "
+                "Zamówienie importuje tylko abstrakcyjną klasę `OrderObserver` - nie zna klas `Galley`, "
+                "`Logbook` ani `SalesStats`. Obserwatorów podpina `Tavern` przy tworzeniu każdego nowego "
+                "zamówienia, biorąc ich listę z `SharedResources.observers()`.")
+    rysunek(doc, "diagram_obserwator.png", 12.0, "Rys. 3.4. Klasy Obserwatora")
+    podpis_tabeli(doc, "Tabela 3.3. Zdarzenia zamówienia")
+    tabela(doc, [
+        ("Zdarzenie (OrderEvent)", "Kiedy zamówienie je zgłasza"),
+        ("DODANO_POZYCJE", "add() - klient dodał produkt do koszyka"),
+        ("USUNIETO_POZYCJE", "remove() - klient usunął wpis z koszyka"),
+        ("ZMIENIONO_KOD", "set_code(), remove_code() - klient podał albo usunął kod rabatowy"),
+        ("ZLOZONO", "place() - zamówienie dostało numer, datę i godzinę"),
+    ], [4.5, 12.5], pogrubiona_kolumna=0)
+    podpis_tabeli(doc, "Tabela 3.4. Obserwatorzy i ich zadania")
+    tabela(doc, [
+        ("Obserwator", "Co robi po zdarzeniu ZLOZONO", "Gdzie widać efekt"),
+        ("Galley (Kambuz)", "dopisuje zamówienie do listy do przygotowania, od najstarszego",
+         "zakładka „Kambuz” na stronie obsługi (rys. 3.8)"),
+        ("Logbook (dziennik pokładowy)", "dopisuje zamówienie jako wiersz JSON do pliku "
+                                          "dane/historia/zamowienia.jsonl", "plik historii (listing 3.5)"),
+        ("SalesStats (statystyki)", "zwiększa liczbę zamówień, utarg, sumę rabatów i liczniki pozycji "
+                                    "i dodatków", "zakładka „Statystyki” (rys. 3.9)"),
+    ], [3.8, 7.7, 5.5], pogrubiona_kolumna=0)
+    akapit(doc, "Obserwatorzy otrzymują wszystkie zdarzenia, a każdy sam decyduje, na które reaguje - obecni "
+                "trzej reagują tylko na złożenie zamówienia. Wszyscy są wspólni dla wszystkich kiosków "
+                "(jeden obiekt `SharedResources` na aplikację), więc kuchnia widzi zamówienia z każdego "
+                "kiosku. Po ponownym uruchomieniu aplikacji statystyki i numeracja odtwarzają się "
+                "z pliku historii - dziennik i statystyki używają tego samego formatu rekordu "
+                "(`order_record()`).")
+    listing(doc, LISTING_OBSERWATORA,
+            "Listing 3.4. Powiadamianie obserwatorów i obserwator Kambuz (fragmenty)")
+    akapit(doc, "**Nowy obserwator** (np. drukarka paragonów) to nowa podklasa `OrderObserver` z metodą "
+                "`update()` i dopisanie jej obiektu do zasobów wspólnych: pole w `SharedResources`, "
+                "utworzenie w `open_tavern()` i pozycja na liście `observers()`. Klasa `Order` się nie "
+                "zmienia, bo powiadamia każdy obiekt z listy w ten sam sposób.")
+    akapit(doc, "**Składanie zamówienia.** Przycisk „Zamawiam” jest nieaktywny, gdy koszyk jest pusty, "
+                "a sama logika też odrzuca puste zamówienie (`ValueError`). `Order.place()` nadaje numer "
+                "w postaci `CT-RRRR-NNNN` (np. CT-2026-0001; licznik nie zeruje się i jest odtwarzany "
+                "z historii) oraz datę i godzinę. Po złożeniu każda próba zmiany zamówienia zgłasza "
+                "`ValueError`, a `Tavern` od razu zaczyna nowe, puste zamówienie z tymi samymi "
+                "obserwatorami.")
+
+    # --- 3.5 ---------------------------------------------------------------------
+    doc.add_heading("3.5. Decyzje projektowe", level=2)
+    akapit(doc, "Tabela 3.5 zestawia najważniejsze decyzje etapu 3 z uzasadnieniem i rozważanymi "
+                "alternatywami.")
+    podpis_tabeli(doc, "Tabela 3.5. Decyzje projektowe etapu 3")
+    tabela(doc, [
+        ("Decyzja", "Uzasadnienie", "Rozważane alternatywy"),
+        ("Dekorator na jedną sztukę dodatku, powtórzenie = kolejna warstwa",
+         "jedna klasa obsługuje dowolne kombinacje i powtórzenia; cena liczy się sama przez złożenie "
+         "warstw", "dekorator z polem „sztuk” - dwie drogi na to samo; klasy dla kombinacji - eksplozja "
+                   "klas; lista dodatków w produkcie liczona pętlą - każdy nowy rodzaj modyfikacji "
+                   "zmieniałby tę klasę"),
+        ("Pięć grup dodatków; grupa pozycji z kategorii z możliwością nadpisania; dodatek z listą grup",
+         "do grogu i lemoniady nie pasuje mleko ani shot espresso; wyjątki (owsianka, rogalik) bez "
+         "zmiany kodu; dodatek wspólny jest w pliku raz i liczy się w statystykach razem",
+         "dwie grupy (napoje, jedzenie) - pierwsza wersja, okazała się za szeroka; osobny wpis "
+         "dodatku w każdej grupie - powtórzone dane"),
+        ("Zamówienie (Order) istnieje od początku sesji i zawiera koszyk",
+         "powiadomienia o dodaniu pozycji i zmianie kodu wymagają podmiotu przed złożeniem",
+         "zamówienie tworzone z koszyka dopiero przy „Zamawiam” - przed złożeniem nie byłoby kogo "
+         "obserwować"),
+        ("Dwie strategie w stałej kolejności: rabat za kwotę, potem kod",
+         "realizuje regułę „kody się nie łączą, kod łączy się z rabatem za kwotę” bez sprawdzania "
+         "rodzaju rabatu", "lista dowolnych strategii - łatwo połączyć dwa kody; rabat liczony od "
+                           "pełnej kwoty dla obu - łączny rabat byłby wyższy, niż ustalił zespół"),
+        ("Kod rabatowy wpisywany przez klienta, rabat za kwotę naliczany sam",
+         "w kiosku samoobsługowym klient nie może sam wybrać np. rabatu studenckiego - kod jest "
+         "dowodem uprawnienia; próg nie wymaga żadnej akcji", "lista rabatów do wyboru - każdy "
+                                                             "klient wybrałby najwyższy"),
+        ("Kody w pliku dane/rabaty.json tworzone przez fabrykę z rejestrem",
+         "nowy kod bez zmiany programu; ten sam wariant fabryki co dla menu",
+         "kody w kodzie programu; if/match po polu „typ”"),
+        ("Numer CT-RRRR-NNNN, licznik bez zerowania odtwarzany z historii",
+         "czytelny dla klienta i unikalny; bez osobnego pliku licznika",
+         "numer od 1 w każdej sesji - powtarzałby się; zerowanie co rok - ryzyko pomyłek"),
+        ("Historia w JSON Lines, statystyki odtwarzane z historii",
+         "dopisanie jednego wiersza bez przepisywania pliku; jedno źródło danych",
+         "jeden plik JSON - przepisywany przy każdym zamówieniu; osobny plik statystyk - dwa źródła "
+         "mogą się rozjechać; baza danych - zbędna przy tej skali"),
+        ("Obserwatorzy i numeracja wspólne dla aplikacji (st.cache_resource), zamówienie w sesji",
+         "jedna kuchnia i jedna historia dla wszystkich kiosków, a każdy klient ma swój koszyk",
+         "obserwatorzy w sesji - każdy kiosk miałby własną kuchnię"),
+        ("Osobna strona obsługi z jednym wspólnym hasłem, bez linku w kiosku",
+         "klient widzi tylko menu i koszyk; utarg i kuchnia nie są dla klientów",
+         "zakładki w kiosku (pierwsza wersja) - każdy widział utarg; konta pracowników - zbędne przy "
+         "jednej obsłudze"),
+        ("Hasło zapisane tylko jako skrót PBKDF2 w pliku konfiguracji (st.secrets)",
+         "hasła nie ma w kodzie ani w repozytorium; skrót z solą", "hasło otwartym tekstem w kodzie"),
+    ], [4.4, 6.1, 6.5], pogrubiona_kolumna=0)
+
+    # --- 3.6 ---------------------------------------------------------------------
+    doc.add_heading("3.6. Zrzuty ekranu", level=2)
+    akapit(doc, "Rysunek 3.5 przedstawia okno „Dobierz łupy”, które kiosk otwiera po kliknięciu „Do koszyka” "
+                "przy pozycji z dodatkami. Klient wybiera liczbę sztuk każdego dodatku pasującego do "
+                "pozycji, a opis i cena pod listą przeliczają się po każdej zmianie. Rysunek 3.6 "
+                "przedstawia panel koszyka z trzema pozycjami z dodatkami: wartość koszyka przekracza "
+                "150 zł, więc naliczył się rabat za kwotę, a klient dodał kod AHOJ15. Podsumowanie "
+                "pokazuje wartość koszyka, każdy rabat osobno, rabat łącznie i kwotę do zapłaty.")
+    rysunki_obok(doc, [
+        ("zrzut_dodatki.png", 8.0, "Rys. 3.5. Okno „Dobierz łupy” - cena na żywo"),
+        ("zrzut_koszyk_rabat.png", 4.0, "Rys. 3.6. Koszyk z rabatami"),
+    ])
+    akapit(doc, "Po kliknięciu „Zamawiam” kiosk pokazuje numer zamówienia, datę, godzinę i kwotę do "
+                "zapłaty, a koszyk jest znowu pusty - zaczyna się nowe zamówienie (rysunek 3.7).")
+    akapit(doc, "Efekt pracy obserwatorów widać na stronie obsługi. Do strony prowadzi adres `/obsluga` "
+                "(lokalnie http://localhost:8501/obsluga); kiosk nie ma do niej linku. Wejście wymaga "
+                "hasła obsługi. W archiwum z projektem jest już plik z jego skrótem "
+                "(`.streamlit/secrets.toml`), więc nic nie trzeba konfigurować.")
+    akapit(doc, f"**Hasło do sprawdzenia projektu: {HASLO_OBSLUGI}**")
+    akapit(doc, "Rysunki 3.8 i 3.9 pokazują stan po dwóch zamówieniach złożonych w kiosku: Kambuz z listą "
+                "zamówień do przygotowania i Statystyki sprzedaży. Obie zakładki odświeżają się co 10 sekund.")
+    rysunki_obok(doc, [
+        ("zrzut_zlozone.png", 4.0, "Rys. 3.7. Złożone zamówienie"),
+        ("zrzut_kambuz.png", 11.5, "Rys. 3.8. Strona obsługi - Kambuz (obserwator Galley)"),
+    ])
+    rysunek(doc, "zrzut_statystyki.png", 15.0, "Rys. 3.9. Strona obsługi - Statystyki (obserwator SalesStats)")
+    akapit(doc, "Trzeci obserwator zapisuje każde zamówienie w pliku `dane/historia/zamowienia.jsonl`, "
+                "po jednym wierszu JSON na zamówienie. Listing 3.5 przedstawia drugi wiersz tego pliku "
+                "(sformatowany dla czytelności). Kwoty są w groszach.")
+    listing(doc, LISTING_HISTORII, "Listing 3.5. Wiersz historii zamówień (obserwator Logbook)")
+    akapit(doc, "Rysunek 3.10 przedstawia wynik testów jednostkowych. Projekt ma 34 testy w sześciu plikach, "
+                "wszystkie przechodzą. Nowe testy sprawdzają m.in. ceny z jednym i z kilkoma dodatkami "
+                "(także powtórzonymi), odrzucenie dodatku z innej grupy i szóstej sztuki, kwotę po każdym "
+                "rabacie i po ich połączeniu, błędny kod, kwotę do zapłaty nie mniejszą niż zero, złożenie "
+                "zamówienia (numer, data, brak zmian po złożeniu), odrzucenie pustego zamówienia, "
+                "powiadamianie obserwatorów o zdarzeniach, zapis historii z odtworzeniem statystyk "
+                "i numeracji oraz hasło strony obsługi.")
+    rysunek(doc, "zrzut_pytest_etap3.png", 17.0, "Rys. 3.10. Wynik testów jednostkowych (pytest -v)")
 
 
 def main():
@@ -588,8 +987,11 @@ def main():
     strona_tytulowa(doc)
     rozdzial_1(doc)
     rozdzial_2(doc)
+    rozdzial_3(doc)
     doc.save(wyjscie)
     print(wyjscie)
+    if not PLIK_HASLA.exists():
+        print(f"UWAGA: brak {PLIK_HASLA.name} - w punkcie 3.6 nie ma hasła obsługi")
 
 
 if __name__ == "__main__":

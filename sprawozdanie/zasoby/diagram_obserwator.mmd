@@ -1,0 +1,38 @@
+classDiagram
+    direction TB
+    class Order {
+        _obserwatorzy: list
+        add_observer(obserwator)
+        remove_observer(obserwator)
+        _notify(zdarzenie)
+    }
+    class OrderObserver {
+        <<abstract>>
+        update(zamowienie, zdarzenie)*
+    }
+    class OrderEvent {
+        <<enumeration>>
+        DODANO_POZYCJE
+        USUNIETO_POZYCJE
+        ZMIENIONO_KOD
+        ZLOZONO
+    }
+    Order o-- OrderObserver : powiadamia
+    Order ..> OrderEvent
+    OrderObserver <|-- Galley
+    OrderObserver <|-- Logbook
+    OrderObserver <|-- SalesStats
+    class Galley {
+        to_prepare() list
+    }
+    class Logbook {
+        plik: Path
+        records() list
+        last_sequence() int
+    }
+    class SalesStats {
+        liczba_zamowien, utarg, rabaty
+        from_records(rekordy)$
+        top_items() list
+        top_add_ons() list
+    }

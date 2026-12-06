@@ -278,11 +278,11 @@ Stosujemy tylko cztery wzorce (N3). W etapie 3 w kodzie są wszystkie cztery.
 
   | Klasa | Nazwa w kiosku | Co robi | Gdzie widać efekt |
   |---|---|---|---|
-  | `Galley` | Kambuz | dopisuje złożone zamówienie do listy do przygotowania (od najstarszego) | zakładka „Kambuz” |
+  | `Galley` | Kambuz | dopisuje złożone zamówienie do listy do przygotowania (od najstarszego) | zakładka „Kambuz” na stronie obsługi |
   | `Logbook` | Dziennik pokładowy | dopisuje zamówienie jako wiersz JSON do `dane/historia/zamowienia.jsonl`; `records()` czyta historię, `last_sequence()` - ostatni numer | plik historii |
-  | `SalesStats` | Statystyki | liczba zamówień, utarg (suma kwot do zapłaty), suma rabatów, najczęściej zamawiane pozycje i dodatki (`collections.Counter`); przy starcie `SalesStats.from_records(logbook.records())` | zakładka „Statystyki” |
+  | `SalesStats` | Statystyki | liczba zamówień, utarg (suma kwot do zapłaty), suma rabatów, najczęściej zamawiane pozycje i dodatki (`collections.Counter`); przy starcie `SalesStats.from_records(logbook.records())` | zakładka „Statystyki” na stronie obsługi |
 
-- **Jeden format rekordu:** funkcja `order_record(zamowienie) -> dict` (`obserwatorzy/dziennik.py`) zamienia złożone zamówienie na słownik zapisywany w historii; `SalesStats` liczy zarówno ze świeżego zamówienia, jak i z historii przez ten sam rekord, więc wyniki po restarcie są takie same.
+- **Jeden format rekordu:** funkcja `order_record(zamowienie) -> dict` (`obserwatorzy/rekord.py`) zamienia złożone zamówienie na słownik zapisywany w historii; `SalesStats` liczy zarówno ze świeżego zamówienia, jak i z historii przez ten sam rekord, więc wyniki po restarcie są takie same.
 - **Nowy obserwator:** klasa z metodą `update()` dziedzicząca po `OrderObserver` i jedna linia w `SharedResources` (lista obserwatorów) - bez zmian w `Order`.
 - **Nowe zamówienie po złożeniu** (W6.6): `Tavern.place_order()` tworzy nowe `Order` i podpina do niego tych samych obserwatorów z `SharedResources`.
 - **Odrzucone:** obserwator odświeżający ekran - w Streamlit niepotrzebny (ekran rysuje się od nowa po każdym kliknięciu; uwaga w instrukcji etapu 3); `Protocol` zamiast `ABC` - `ABC` jest spójne z resztą projektu (N4) i jawnie pokazuje rolę w diagramie.
@@ -374,6 +374,7 @@ Kiosk nie ma linku do strony obsługi - pracownik wpisuje adres `…/obsluga` sa
 - `obsluga.py` czyta skrót z `st.secrets`; brak pliku lub klucza → `st.info` z instrukcją (W9.14). Poprawne hasło ustawia `st.session_state.obsluga_zalogowana = True` (do końca sesji przeglądarki albo „Wyloguj”).
 - `.streamlit/secrets.toml.example` (w repozytorium) pokazuje format; prawdziwy `.streamlit/secrets.toml` jest w `.gitignore`. Na Streamlit Community Cloud skrót wpisuje się w Settings → Secrets.
 - Bez blokady po nieudanych próbach i bez kont - to kiosk projektu studenckiego (decyzja 2026-12-06).
+- **ZIP do oddania** (N7, decyzja 2026-12-06) zawiera `.streamlit/secrets.toml` ze skrótem hasła, a hasło podaje sprawozdanie (punkt 3.6) - prowadzący uruchamia projekt z ZIP-a i bez tego nie zobaczyłby Kambuza i Statystyk. Hasła nie ma w README, bo README jest też w publicznym repozytorium.
 
 ### Kiosk
 
@@ -479,12 +480,12 @@ Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy
 
 ## Etap 3 - materiał do rozdziału 3 sprawozdania
 
-- **3.1 Diagram klas** - diagramy z sekcji „Model klas” i „Stan sesji” złożone w jeden obrazek `sprawozdanie/zasoby/diagram_klas_etap3.png` (Mermaid → PNG).
+- **3.1 Diagram klas** - przegląd wszystkich klas bez pól i metod (`diagram_klas_etap3.png`; pełny diagram z polami był na A4 nieczytelny) oraz po jednym diagramie z polami i metodami na wzorzec w punktach 3.2-3.4 (`diagram_dekorator.png`, `diagram_strategia.png`, `diagram_obserwator.png`); źródła `.mmd` w `sprawozdanie/zasoby/`.
 - **3.2 Dekorator** - sekcja „Decorator” wyżej: role, problem eksplozji klas (liczba wariantów), wielokrotny dodatek jako kilka warstw, gotowość na rozmiary.
 - **3.3 Strategia** - sekcja „Strategy”: role, kod `applied_discounts()` bez `if` na rodzaj, kroki dodania nowego rabatu (klasa + `register` + wpis JSON) i dlaczego `Order` się nie zmienia.
 - **3.4 Obserwator** - sekcja „Observer”: podmiot, obserwatorzy, zdarzenia, tabela obserwatorów, dodanie nowego bez zmiany `Order`.
 - **3.5 Decyzje projektowe** - tabela niżej.
-- **3.6 Zrzuty ekranu** - okno „Dobierz łupy” z ceną; koszyk z dodatkami, kodem i rabatem za kwotę; komunikat po złożeniu; zakładki „Kambuz” i „Statystyki” oraz fragment `zamowienia.jsonl`; wynik `pytest -v`.
+- **3.6 Zrzuty ekranu** - okno „Dobierz łupy” z ceną; koszyk z dodatkami, kodem i rabatem za kwotę; komunikat po złożeniu; strona obsługi (logowanie, „Kambuz”, „Statystyki”) z hasłem do sprawdzenia oraz fragment `zamowienia.jsonl`; wynik `pytest -v`. Skrypt `sprawozdanie/narzedzia/zrzuty_etap3.py`.
 
 ### Decyzje projektowe etapu 3
 

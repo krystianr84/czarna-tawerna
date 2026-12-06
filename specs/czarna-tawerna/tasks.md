@@ -161,17 +161,17 @@ Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „W
 
 ### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
 
-- [ ] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz
-- [ ] 9.25 3.2 Dekorator w projekcie: role klas, problem eksplozji klas - Dariusz Lorenz
-- [ ] 9.26 3.3 Strategia w projekcie: role klas, dodanie nowego rabatu bez zmian w istniejącym kodzie - Katarzyna Pater
-- [ ] 9.27 3.4 Obserwator w projekcie: podmiot, obserwatorzy, zdarzenia, dodanie nowego obserwatora - Krystian Rutkowski (podmiot - Katarzyna Pater)
-- [ ] 9.28 3.5 Decyzje projektowe etapu 3 z uzasadnieniem - Wiktor Purgał
-- [ ] 9.29 3.6 Zrzuty ekranu: produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, Kambuz i Statystyki, plik historii, wynik `pytest -v` (skrypty w `sprawozdanie/narzedzia/`) - Krystian Rutkowski
-- [ ] 9.30 Rozdział 3 w generatorze i eksport do `E3_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_
+- [x] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz
+- [x] 9.25 3.2 Dekorator w projekcie: role klas, problem eksplozji klas - Dariusz Lorenz
+- [x] 9.26 3.3 Strategia w projekcie: role klas, dodanie nowego rabatu bez zmian w istniejącym kodzie - Katarzyna Pater
+- [x] 9.27 3.4 Obserwator w projekcie: podmiot, obserwatorzy, zdarzenia, dodanie nowego obserwatora - Krystian Rutkowski (podmiot - Katarzyna Pater)
+- [x] 9.28 3.5 Decyzje projektowe etapu 3 z uzasadnieniem - Wiktor Purgał
+- [x] 9.29 3.6 Zrzuty ekranu: produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, Kambuz i Statystyki, plik historii, wynik `pytest -v` (skrypty w `sprawozdanie/narzedzia/`) - Krystian Rutkowski
+- [ ] 9.30 Rozdział 3 w generatorze (gotowy, wersja robocza 2026-12-06; poprawki w rozdziałach 1-2) i eksport do `E3_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_
 
 ### Oddanie
 
-- [ ] 9.31 Archiwa `E3_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, sprawozdanie z rozdziałami 1-3) bez `.venv/`, `__pycache__/`, `.pytest_cache/` i `dane/historia/` - Krystian Rutkowski - _N7_
+- [ ] 9.31 Archiwa `E3_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, sprawozdanie z rozdziałami 1-3) bez `.venv/`, `__pycache__/`, `.pytest_cache/` i `dane/historia/`, z `.streamlit/secrets.toml` (skrót hasła obsługi; hasło w sprawozdaniu, punkt 3.6) - Krystian Rutkowski - _N7_
 - [ ] 9.32 Każda osoba wgrywa własne archiwum na platformę - cały zespół
 
 ## Do ustalenia po instrukcjach kolejnych etapów

@@ -68,7 +68,7 @@ def stats_view() -> None:
     statystyki = zasoby.statystyki
     st.subheader("Statystyki sprzedaży")
     st.caption("Wszystkie zamówienia z dziennika pokładowego "
-               f"(`{zasoby.dziennik.plik.relative_to(KATALOG_PROJEKTU)}`).")
+               f"(`{zasoby.dziennik.plik.relative_to(KATALOG_PROJEKTU).as_posix()}`).")
     with st.container(horizontal=True):
         st.metric("Zamówienia", statystyki.liczba_zamowien, border=True)
         st.metric("Utarg", format_pln(statystyki.utarg), border=True)

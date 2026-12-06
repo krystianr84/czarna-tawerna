@@ -1,0 +1,37 @@
+classDiagram
+    direction LR
+    class Product {
+        <<abstract>>
+        item* MenuItem
+        price()* int
+        add_ons()* list
+        add_on_counts() dict
+        description() str
+    }
+    Product <|-- BaseProduct
+    Product <|-- AddOnDecorator
+    class BaseProduct {
+        _pozycja: MenuItem
+        price() int
+        add_ons() list
+    }
+    class AddOnDecorator {
+        _produkt: Product
+        _dodatek: AddOn
+        price() int
+        add_ons() list
+    }
+    class AddOn {
+        id, nazwa
+        cena: int
+        grupy: frozenset
+        fits(pozycja) bool
+    }
+    class MenuItem {
+        <<abstract>>
+        grupa_dodatkow
+        price() int
+    }
+    AddOnDecorator o-- Product : owija
+    AddOnDecorator --> AddOn
+    BaseProduct --> MenuItem

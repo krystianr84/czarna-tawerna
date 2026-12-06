@@ -1,0 +1,36 @@
+classDiagram
+    direction LR
+    class MenuItem { <<abstract>> }
+    class Product { <<abstract>> }
+    class DiscountStrategy { <<abstract>> }
+    class OrderObserver { <<abstract>> }
+    MenuItem <|-- Drink
+    MenuItem <|-- Dish
+    MenuItemFactory ..> MenuItem : tworzy
+    Menu o-- Category
+    Category o-- MenuItem
+    Menu o-- AddOn
+    Product <|-- BaseProduct
+    Product <|-- AddOnDecorator
+    AddOnDecorator o-- Product : owija
+    AddOnDecorator --> AddOn
+    BaseProduct --> MenuItem
+    Cart o-- CartItem
+    CartItem --> Product
+    Order *-- Cart
+    Order o-- DiscountStrategy : rabat za kwotę, kod
+    DiscountStrategy <|-- NoDiscount
+    DiscountStrategy <|-- ThresholdDiscount
+    DiscountStrategy <|-- CodePercentageDiscount
+    DiscountStrategy <|-- CodeAmountDiscount
+    DiscountFactory ..> DiscountStrategy : tworzy
+    DiscountCatalog o-- DiscountStrategy
+    Order o-- OrderObserver : powiadamia
+    Order ..> OrderNumbering
+    OrderObserver <|-- Galley
+    OrderObserver <|-- Logbook
+    OrderObserver <|-- SalesStats
+    Tavern --> Order
+    Tavern --> SharedResources
+    SharedResources --> Menu
+    SharedResources --> DiscountCatalog
