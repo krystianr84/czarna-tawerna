@@ -103,11 +103,71 @@ Instrukcja: `req/etap2.md`. Funkcje etapu (menu, koszyk, fabryka, oddzielenie lo
 - [ ] 8.20 Archiwa `E2_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, sprawozdanie `E2_Nazwisko_Imie_nralbumu.pdf`) bez `.venv/`, `__pycache__/`, `.pytest_cache/`; generator sprawozdania i DOCX nie wchodzą do archiwum (narzędzie, nie kod aplikacji) - Krystian Rutkowski - _N7_
 - [ ] 8.21 Każda osoba wgrywa własne archiwum na platformę - cały zespół
 
+## Etap 3 - dodatki, rabaty i składanie zamówienia (termin: koniec grudnia 2026)
+
+Instrukcja: `req/etap3.md`. Projekt w `design.md` (sekcje „Model klas”, „Wzorce projektowe”, „Dane”). Kolejność: poprawki etapu 2 → dane i menu → personalizacja i rabaty równolegle → zamówienie → obserwatorzy → interfejs → sprawozdanie.
+
+### Decyzje zespołu (2026-12-06)
+
+- [x] 9.1 Wymagania etapu 3 w `requirements.md` (W3, W5, W6.1-6.6, W7.1-7.7, W9.8-9.11, N12) - Krystian Rutkowski
+- [x] 9.2 Projekt etapu 3 w `design.md`: pakiet `obserwatorzy`, Decorator jednej sztuki dodatku, dwie strategie rabatu w stałej kolejności, `Order` od początku sesji, `SharedResources` wspólne dla kiosków, format `rabaty.json` i historii - Krystian Rutkowski
+- [x] 9.3 Ustalenia: rozmiary zostają w poczekalni (kod przygotowany na nie, W3.8); trzy grupy dodatków z wielokrotnym wyborem do 5 sztuk; kod rabatowy najwyżej jeden, łączy się z rabatem 10% od 150 zł (najpierw rabat za kwotę, potem kod); numery `CT-RRRR-NNNN` bez zerowania; obserwatorzy Kambuz, Dziennik pokładowy, Statystyki; okno „Dobierz łupy” w `st.dialog` (do ewentualnej zmiany po testach na żywo) - cały zespół
+
+### Poprawki etapu 2
+
+- [ ] 9.4 Poprawki w kodzie i rozdziałach 1-2 wg uwag prowadzącego do etapu 2 (uwag jeszcze nie ma) - cały zespół - _N11_
+
+### Rola 1 - Menu (Wiktor Purgał)
+
+- [ ] 9.5 `AddOn` (`id`, `nazwa`, `cena`, `grupa`), pole `MenuItem.grupa_dodatkow`, `Menu.dodatki`, `Menu.add_on()`, `Menu.add_ons_for()` - _W3.1-3.3_
+- [ ] 9.6 `dane/menu.json`: lista `dodatki` (20 dodatków w trzech grupach), pole `dodatki` w kategoriach, nadpisanie dla Owsianki Majtka i Rogalika Sternika; `load_menu()` ustala grupę pozycji (kategoria albo pozycja) - _W3.1, W3.2, W1.7_
+- [ ] 9.7 `dane/rabaty.json` (rabat za kwotę, kody `AHOJ15`, `SKARB10`), `DiscountFactory` z rejestrem typów (`prog`, `kod_procentowy`, `kod_kwotowy`), `load_discounts()` i `DiscountCatalog.code()` (normalizacja kodu, `ValueError` dla nieznanego) - _W5.2, W5.4, W5.6_
+- [ ] 9.8 Testy menu po zmianach (dodatki z grupy pozycji, nadpisanie grupy) - _N6_
+
+### Rola 2 - Personalizacja (Dariusz Lorenz)
+
+- [ ] 9.9 Pakiet `personalizacja`: `Product` (ABC, `description()`, `add_on_counts()`), `BaseProduct`, `AddOnDecorator` (walidacja grupy i limitu 5 sztuk), `compose()` - _W3.4-3.8_
+- [ ] 9.10 Testy `tests/test_personalizacja.py`: cena z jednym dodatkiem, z kilkoma i powtórzonymi naraz (z opisem), dodatek z innej grupy, szósta sztuka - _N6_
+
+### Rola 3 - Zamówienia (Katarzyna Pater)
+
+- [ ] 9.11 `CartItem.produkt: Product` zamiast `pozycja: MenuItem`; dostosowanie testów koszyka - _W4.4, W3.8_
+- [ ] 9.12 `DiscountStrategy`, `NoDiscount`, `ThresholdDiscount`, `CodePercentageDiscount`, `CodeAmountDiscount` (Strategy, zaokrąglanie w dół do grosza) - _W5.1, W5.3, W5.10, N5_
+- [ ] 9.13 `Order`: koszyk, rabat za kwotę i kod, `applied_discounts()` bez `if` na rodzaj, `amount_due()` nie poniżej 0, `place(numer, chwila)`, blokada zmian po złożeniu - _W5.5, W5.7-5.9, W6.1-6.5_
+- [ ] 9.14 Observer - podmiot: `OrderEvent`, `OrderObserver` (ABC), `add_observer()`, `remove_observer()`, powiadamianie przy `add`, `remove`, `set_code`, `remove_code`, `place` - _W7.1, W7.2_
+- [ ] 9.15 `OrderNumbering` (`CT-RRRR-NNNN`, licznik bez zerowania, `threading.Lock`) - _W6.2, W6.3_
+- [ ] 9.16 Testy `tests/test_zamowienia.py`: każdy rodzaj rabatu, próg poniżej i od 150 zł, łączenie (160 zł → 122,40 zł), błędny kod, kwota nie poniżej 0, złożenie (numer, data), pusty koszyk, zmiana po złożeniu, powiadamianie obserwatora testowego - _N6_
+
+### Rola 4 - Interfejs i integracja (Krystian Rutkowski)
+
+- [ ] 9.17 Pakiet `obserwatorzy`: `Galley` (Kambuz), `Logbook` (Dziennik pokładowy, `dane/historia/zamowienia.jsonl`, `records()`, `last_sequence()`), `SalesStats` (`from_records()`), `order_record()` - _W7.3-7.6, N12_
+- [ ] 9.18 `SharedResources` i `open_tavern()`; `Tavern(zasoby)` z bieżącym `Order`: `make_product()`, `add_to_cart(…, dodatki)`, `remove_from_cart()`, `apply_code()`, `remove_code()`, `place_order()` z nowym zamówieniem i tymi samymi obserwatorami - _W6.6, W7.7, W9.2_
+- [ ] 9.19 `dane/historia/` w `.gitignore`; testy zapisują historię do `tmp_path` - _N7, N12_
+- [ ] 9.20 `app.py`: okno „Dobierz łupy” (`st.dialog`, cena na żywo), koszyk z dodatkami, pole kodu, podsumowanie rabatów, „Zamawiam” nieaktywny przy pustym koszyku, komunikat z numerem i datą; zasoby przez `st.cache_resource` - _W0, W9.8-9.10_
+- [ ] 9.21 Zakładki „Kambuz” i „Statystyki” - _W7.3, W7.5, W9.11_
+- [ ] 9.22 Testy `tests/test_obserwatorzy.py` (Kambuz, Dziennik do pliku, statystyki i numeracja po ponownym otwarciu) i `tests/test_tawerna.py` (nowe zamówienie po złożeniu) - _N6_
+- [ ] 9.23 Wszystkie testy przechodzą (co najmniej 14), `pycodestyle` bez uwag; aktualizacja `README.md` (wzorce, struktura, dane) i `CLAUDE.md`; poczekalnia: usunąć z `POCZEKALNIA.md` przeniesione elementy - _N6, N9, N10_
+
+### Sprawozdanie - rozdział 3 „Dodatki, rabaty i składanie zamówienia”
+
+- [ ] 9.24 3.1 Diagram klas uzupełniony o dodatki, rabaty, zamówienie i obserwatorów (`diagram_klas_etap3.png`) - Dariusz Lorenz
+- [ ] 9.25 3.2 Dekorator w projekcie: role klas, problem eksplozji klas - Dariusz Lorenz
+- [ ] 9.26 3.3 Strategia w projekcie: role klas, dodanie nowego rabatu bez zmian w istniejącym kodzie - Katarzyna Pater
+- [ ] 9.27 3.4 Obserwator w projekcie: podmiot, obserwatorzy, zdarzenia, dodanie nowego obserwatora - Krystian Rutkowski (podmiot - Katarzyna Pater)
+- [ ] 9.28 3.5 Decyzje projektowe etapu 3 z uzasadnieniem - Wiktor Purgał
+- [ ] 9.29 3.6 Zrzuty ekranu: produkt z dodatkami, koszyk z rabatem, złożenie zamówienia, Kambuz i Statystyki, plik historii, wynik `pytest -v` (skrypty w `sprawozdanie/narzedzia/`) - Krystian Rutkowski
+- [ ] 9.30 Rozdział 3 w generatorze i eksport do `E3_Nazwisko_Imie_nralbumu.pdf` - Krystian Rutkowski - _N11_
+
+### Oddanie
+
+- [ ] 9.31 Archiwa `E3_Nazwisko_Imie_nralbumu.zip` (kod, testy, `README.md`, `requirements.txt`, sprawozdanie z rozdziałami 1-3) bez `.venv/`, `__pycache__/`, `.pytest_cache/` i `dane/historia/` - Krystian Rutkowski - _N7_
+- [ ] 9.32 Każda osoba wgrywa własne archiwum na platformę - cały zespół
+
 ## Do ustalenia po instrukcjach kolejnych etapów
 
 - [x] 7.1 Uzupełnić wymagania i zadania o etap 2
 - [ ] 7.1a Skrypty uruchomieniowe dla Linuksa i macOS (odpowiednik `uruchom.bat`: `.venv`, biblioteki, start aplikacji) wraz z opisem w README - Krystian Rutkowski - _N1, N9_
-- [ ] 7.2 Uzupełnić wymagania i zadania o etap 3
+- [x] 7.2 Uzupełnić wymagania i zadania o etap 3 (zadania 9.x)
 - [ ] 7.3 Uzupełnić wymagania i zadania o etap 4
 - [ ] 7.4 Decyzja: program lojalnościowy (Karta Załogi) i zestawy
 - [ ] 7.4a Decyzja: osobny widok obsługi zamiast sekcji w widoku kiosku

@@ -1,40 +1,48 @@
 # Projekt - Czarna Tawerna
 
-Druga część specyfikacji: [wymagania](requirements.md) → **projekt** (ten plik) → [zadania](tasks.md). Numery W0-W9 i N1-N11 odnoszą się do wymagań.
+Druga część specyfikacji: [wymagania](requirements.md) → **projekt** (ten plik) → [zadania](tasks.md). Numery W0-W9 i N1-N12 odnoszą się do wymagań.
 
-Plik opisuje **stan projektu w etapie 2** (menu i koszyk). Rozwiązania na kolejne etapy - rozmiary, dodatki (Decorator), promocje (Strategy), zamówienie ze statusami i tablica statusów (Observer), paragon PDF - są zaprojektowane i zaimplementowane w poczekalni (`../Projekt_poczekalnia/`, opis w `POCZEKALNIA.md`, pełny projekt w jej `specs/czarna-tawerna/design.md`). Wracają do projektu, gdy obejmie je instrukcja etapu.
+Plik opisuje **projekt na etap 3** (dodatki, rabaty, składanie zamówienia, obserwatorzy) razem z tym, co zostało z etapu 2 (menu, fabryka, koszyk). Rozwiązania spoza etapów 1-3 - rozmiary napojów, statusy zamówienia, panel obsługi, tablica statusów, paragon PDF - są w poczekalni (`../Projekt_poczekalnia/`, opis w `POCZEKALNIA.md`). Wracają do projektu, gdy obejmie je instrukcja etapu.
 
 ## Przegląd
 
 Aplikacja ma dwie warstwy:
 
 - **logika** - pakiet `czarna_tawerna`, bez zależności od interfejsu (N2),
-- **interfejs** - `app.py` w Streamlit, który rozmawia z logiką przez klasę `Tavern`.
+- **interfejs** - `app.py` w Streamlit, który rozmawia z logiką przez klasę `Tavern` (jedna na sesję przeglądarki) i obiekt `SharedResources` (jeden na całą aplikację - wspólny dla wszystkich kiosków).
 
 Pakiety logiki odpowiadają rolom w zespole, a zależności idą w jedną stronę:
 
 ```mermaid
 flowchart LR
     app["app.py (Streamlit)"] --> interfejs
-    interfejs["interfejs<br/>Tavern"] --> zamowienia
-    interfejs --> menu
-    zamowienia["zamowienia<br/>Cart, CartItem"] --> menu
+    interfejs["interfejs<br/>Tavern, SharedResources"] --> obserwatorzy
+    interfejs --> zamowienia
+    obserwatorzy["obserwatorzy<br/>Galley, Logbook, SalesStats"] --> zamowienia
+    zamowienia["zamowienia<br/>Cart, Order, rabaty"] --> personalizacja
+    personalizacja["personalizacja<br/>Product, AddOnDecorator"] --> menu
     menu["menu<br/>model, fabryka, wczytywanie"] --> pieniadze["pieniadze"]
     json[("dane/menu.json")] -.-> menu
+    rabaty[("dane/rabaty.json")] -.-> zamowienia
+    historia[("dane/historia/<br/>zamowienia.jsonl")] <-.-> obserwatorzy
 ```
 
-| Pakiet | Rola | Odpowiada za w etapie 2 | Wymagania |
+| Pakiet | Rola | Odpowiada za w etapie 3 | Wymagania |
 |---|---|---|---|
-| `menu` | 1 - Nawigator (Wiktor Purgał) | model menu, wczytywanie z JSON, fabryka pozycji | W1 |
-| `zamowienia` | 3 - Kwatermistrz (Katarzyna Pater) | koszyk | W4 |
-| `interfejs` + `app.py` | 4 - Szyper (Krystian Rutkowski) | stan sesji kiosku, GUI | W9.1-9.3 |
+| `menu` | 1 - Nawigator (Wiktor Purgał) | model menu, dodatki i ich grupy, wczytywanie z JSON, fabryka pozycji | W1, W3.1-3.3 |
+| `personalizacja` | 2 - Kuk (Dariusz Lorenz) | produkt z dodatkami (Decorator) | W3.4-3.8 |
+| `zamowienia` | 3 - Kwatermistrz (Katarzyna Pater) | koszyk, rabaty (Strategy) i ich wczytywanie, zamówienie (podmiot Observer), numeracja | W4, W5, W6, W7.1-7.2 |
+| `obserwatorzy` | 4 - Szyper (Krystian Rutkowski) | Kambuz, Dziennik pokładowy, Statystyki | W7.3-7.7 |
+| `interfejs` + `app.py` | 4 - Szyper (Krystian Rutkowski) | stan sesji kiosku, zasoby wspólne, GUI | W0, W9 |
 | `pieniadze.py` | wspólny | zamiana zł ↔ grosze, formatowanie kwot | N5, W9.3 |
 
-Pakiet `personalizacja` (rola 2 - Kuk, Dariusz Lorenz) wraca z poczekalni razem z rozmiarami i dodatkami; w etapie 2 Dariusz Lorenz odpowiada za diagram klas w sprawozdaniu (zadanie 8.14).
+Pakiet `obserwatorzy` jest nowy. Obserwatorzy nie należą do `zamowienia`, bo zamówienie nie może ich znać (W7.2), ani do `interfejs`, bo to logika testowana bez Streamlita (N2).
 
 ## Model klas
 
-Konwencja nazw (N10): klasy, metody i funkcje po angielsku; atrybuty, parametry, zmienne i nazwy modułów po polsku. Dlatego np. `MenuItem` ma pola `nazwa` i `cena`, a metodę `price()`.
+Konwencja nazw (N10): klasy, metody i funkcje po angielsku; atrybuty, parametry, zmienne i nazwy modułów po polsku.
+
+### Menu i dodatki (`menu`)
 
 ```mermaid
 classDiagram
@@ -43,16 +51,16 @@ classDiagram
         id, nazwa, opis
         cena: int
         kategoria_id, oznaczenia
+        grupa_dodatkow: str | None
         kind()* str
         price() int
     }
     MenuItem <|-- Drink
     MenuItem <|-- Dish
-    class Drink {
-        kind() str
-    }
-    class Dish {
-        kind() str
+    class AddOn {
+        id, nazwa
+        cena: int
+        grupa: str
     }
     class Category {
         id, nazwa
@@ -60,59 +68,415 @@ classDiagram
     }
     class Menu {
         kategorie: list
+        dodatki: list
         all_items() list
         item(id_pozycji) MenuItem
+        add_on(id_dodatku) AddOn
+        add_ons_for(pozycja) list
     }
     Menu o-- Category
+    Menu o-- AddOn
     Category o-- MenuItem
     class MenuItemFactory {
         register(typ, konstruktor)
         create(dane, kategoria_id) MenuItem
     }
     MenuItemFactory ..> MenuItem : tworzy
+```
+
+- `AddOn` - dodatek („łup”), `dataclass(frozen=True)`, więc może być kluczem słownika. Pole `grupa`: `napoje`, `wytrawne` albo `slodkie`.
+- `MenuItem.grupa_dodatkow` - grupa dodatków pozycji albo `None` (pozycja bez dodatków). Pole jest opcjonalne z domyślnym `None`, więc istniejące konstruktory działają dalej.
+- Grupę ustala `load_menu()`: bierze `dodatki` z kategorii i nadpisuje je polem `dodatki` pozycji, jeśli jest (W3.2). Fabryka tylko przepisuje pole - jej sygnatura się nie zmienia.
+- `Menu.add_ons_for(pozycja)` - dodatki z grupy pozycji (W3.3); `Menu.add_on(id)` - `KeyError` dla nieznanego id.
+
+### Produkt z dodatkami (`personalizacja`) - Decorator
+
+```mermaid
+classDiagram
+    class Product {
+        <<abstract>>
+        item* MenuItem
+        price()* int
+        add_ons()* list
+        add_on_counts() dict
+        description() str
+    }
+    Product <|-- BaseProduct
+    Product <|-- AddOnDecorator
+    class BaseProduct {
+        _pozycja: MenuItem
+        price() int
+        add_ons() list
+    }
+    class AddOnDecorator {
+        _produkt: Product
+        _dodatek: AddOn
+        price() int
+        add_ons() list
+    }
+    AddOnDecorator o-- Product : owija
+    AddOnDecorator --> AddOn
+    BaseProduct --> MenuItem
+```
+
+- `BaseProduct(pozycja)` - sama pozycja z menu; `price()` to cena pozycji, `add_ons()` to pusta lista.
+- `AddOnDecorator(produkt, dodatek)` - owija dowolny `Product` i dokłada **jedną sztukę** dodatku: `price() = produkt.price() + dodatek.cena`, `add_ons() = produkt.add_ons() + [dodatek]`. Wielokrotny dodatek (W3.4) to kilka dekoratorów z tym samym `AddOn`, np. 2× shot espresso = dwie warstwy.
+- Walidacja w konstruktorze dekoratora (W3.6): dodatek z innej grupy niż `item.grupa_dodatkow` → `ValueError`; szósta sztuka tego samego dodatku (`MAX_SZTUK_DODATKU = 5`) → `ValueError`.
+- `Product.add_on_counts()` - `{AddOn: liczba sztuk}` w kolejności dokładania; `Product.description()` - „Latte Bosmana + 2× Shot espresso, Syrop smakowy” (sztuka pojedyncza bez „1×”, W3.7). Obie metody są w klasie bazowej i korzystają tylko z `item` i `add_ons()`.
+- `compose(pozycja, dodatki: Mapping[AddOn, int]) -> Product` - funkcja pomocnicza: `BaseProduct` owinięty odpowiednią liczbą dekoratorów.
+
+**Gotowość na rozmiary (W2, W3.8):** koszyk, zamówienie, rabaty i obserwatorzy znają tylko interfejs `Product` (`price()`, `description()`, `add_on_counts()`, `item`). Rozmiar wejdzie jako kolejna klasa w tej hierarchii (np. `SizeDecorator`, który dolicza dopłatę i dopisuje rozmiar do opisu) i parametr w `compose()` - bez zmian poza pakietami `menu` i `personalizacja`.
+
+### Koszyk, rabaty i zamówienie (`zamowienia`)
+
+```mermaid
+classDiagram
     class CartItem {
-        pozycja: MenuItem
+        produkt: Product
         ilosc: int
         value() int
     }
     class Cart {
         pozycje: list
-        add(pozycja, ilosc) CartItem
+        add(produkt, ilosc) CartItem
         remove(wpis)
-        clear()
         total() int
         is_empty() bool
     }
     Cart o-- CartItem
-    CartItem --> MenuItem
-    class Tavern {
-        menu: Menu
-        koszyk: Cart
-        add_to_cart(id_pozycji, ilosc) CartItem
+    class DiscountStrategy {
+        <<abstract>>
+        description* str
+        discount(kwota)* int
     }
-    Tavern --> Menu
-    Tavern --> Cart
+    DiscountStrategy <|-- NoDiscount
+    DiscountStrategy <|-- ThresholdDiscount
+    DiscountStrategy <|-- CodePercentageDiscount
+    DiscountStrategy <|-- CodeAmountDiscount
+    class ThresholdDiscount {
+        prog: int
+        procent: int
+    }
+    class CodePercentageDiscount {
+        kod: str
+        procent: int
+    }
+    class CodeAmountDiscount {
+        kod: str
+        kwota: int
+    }
+    class DiscountFactory {
+        register(typ, konstruktor)
+        create(dane) DiscountStrategy
+    }
+    class DiscountCatalog {
+        rabat_za_kwote: DiscountStrategy
+        code(kod) DiscountStrategy
+    }
+    DiscountFactory ..> DiscountStrategy : tworzy
+    DiscountCatalog o-- DiscountStrategy
+    class AppliedDiscount {
+        opis: str
+        kwota: int
+    }
+    class OrderEvent {
+        <<enumeration>>
+        DODANO_POZYCJE
+        USUNIETO_POZYCJE
+        ZMIENIONO_KOD
+        ZLOZONO
+    }
+    class OrderObserver {
+        <<abstract>>
+        update(zamowienie, zdarzenie)*
+    }
+    class Order {
+        koszyk: Cart
+        numer: str | None
+        data_zlozenia: datetime | None
+        add(produkt, ilosc) CartItem
+        remove(wpis)
+        set_code(strategia)
+        remove_code()
+        total() int
+        applied_discounts() list
+        discount() int
+        amount_due() int
+        is_placed() bool
+        place(numer, chwila)
+        add_observer(obserwator)
+        remove_observer(obserwator)
+    }
+    Order *-- Cart
+    Order o-- DiscountStrategy : rabat za kwotę, kod
+    Order o-- OrderObserver : powiadamia
+    Order ..> OrderEvent
+    Order ..> AppliedDiscount
+    class OrderNumbering {
+        next_number(rok) str
+    }
 ```
 
-`MenuItem` jest abstrakcyjna (`ABC`); konkretne `Drink` i `Dish` różnią się metodą `kind()` („napój” / „danie”), a w kolejnych etapach także zachowaniem (np. rozmiary tylko dla napojów - poczekalnia).
+- `CartItem` trzyma teraz `produkt: Product` zamiast `pozycja: MenuItem` (W3.8); `value() = produkt.price() * ilosc`. `Cart` się nie zmienia (poza typem w `add`).
+- `Order` to **bieżące** zamówienie - istnieje od początku sesji i ma w sobie koszyk (W6.1). Zmiany koszyka idą przez `Order.add()` / `Order.remove()`, żeby zamówienie mogło powiadomić obserwatorów i odrzucić zmianę po złożeniu.
+- `OrderNumbering(ostatni=0)` - `next_number(rok)` zwraca `CT-{rok}-{n:04d}` z licznikiem, który się nie zeruje (W6.2-6.3); przy 10000. zamówieniu numer po prostu ma pięć cyfr. Licznik chroni `threading.Lock`, bo kioski (sesje Streamlita) działają w osobnych wątkach.
 
 ## Wzorce projektowe
 
-Stosujemy tylko cztery wzorce (N3). W etapie 2 w kodzie jest **Fabryka**; Decorator, Strategy i Observer czekają w poczekalni na swoje etapy.
+Stosujemy tylko cztery wzorce (N3). W etapie 3 w kodzie są wszystkie cztery.
 
-### Fabryka (fabryka prosta z rejestrem typów) - tworzenie pozycji menu (W1.4-1.7)
+### Fabryka (fabryka prosta z rejestrem typów) - pozycje menu (W1.4-1.7) i rabaty (W5.2)
 
-- **Problem:** plik JSON opisuje pozycje różnych rodzajów (pole `typ`), a reszta programu ma dostać gotowe obiekty `Drink` lub `Dish`.
-- **Rozwiązanie:** `MenuItemFactory` (`menu/fabryka.py`) trzyma słownik `typ → konstruktor`. `load_menu()` woła `fabryka.create(dane, kategoria_id)` i nie zna konkretnych klas.
-- **Rozszerzanie:** nowy rodzaj pozycji dodaje się przez `register(typ, konstruktor)` - bez zmiany fabryki (Open/Closed). Nieznany typ → `ValueError`.
-- **Wariant (decyzja 2026-11-02, zadanie 8.2):** fabryka prosta z rejestrem typów (ang. *Simple Factory*). Instrukcja etapu 2 pozwala wybrać wariant. Wybór wynika z problemu: plik menu opisuje pozycje polem `typ`, więc potrzebne jest jedno miejsce, które wybiera klasę po kluczu, a rejestr pozwala dodać nowy rodzaj pozycji bez zmiany fabryki.
-- **Odrzucone warianty:** klasyczny GoF Factory Method - wymaga hierarchii klas twórców, a w tawernie nie ma naturalnej rodziny twórców (przy dwóch rodzajach pozycji podklasy fabryki byłyby sztuczne; *Python Patterns Guide* B. Rhodesa, polecany przez prowadzącego, wskazuje, że w Pythonie wystarczy przekazać klasę lub funkcję); Abstract Factory - brak rodzin powiązanych produktów.
+- **Problem:** plik JSON opisuje obiekty różnych rodzajów (pole `typ`), a reszta programu ma dostać gotowe obiekty.
+- **Rozwiązanie:** `MenuItemFactory` (`menu/fabryka.py`) i `DiscountFactory` (`zamowienia/katalog_rabatow.py`) trzymają słownik `typ → konstruktor`. `load_menu()` i `load_discounts()` nie znają konkretnych klas.
+- **Rozszerzanie:** nowy rodzaj dodaje się przez `register(typ, konstruktor)` - bez zmiany fabryki (Open/Closed). Nieznany typ → `ValueError`.
+- **Wariant (decyzja 2026-11-02, zadanie 8.2):** fabryka prosta z rejestrem typów (ang. *Simple Factory*). Wybór wynika z problemu: plik opisuje obiekty polem `typ`, więc potrzebne jest jedno miejsce, które wybiera klasę po kluczu.
+- **Odrzucone warianty:** klasyczny GoF Factory Method - wymaga hierarchii klas twórców, a tu nie ma naturalnej rodziny twórców (*Python Patterns Guide* B. Rhodesa wskazuje, że w Pythonie wystarczy przekazać klasę lub funkcję); Abstract Factory - brak rodzin powiązanych produktów.
+
+### Decorator - produkt z dodatkami (W3)
+
+- **Problem:** cena i opis produktu zależą od dowolnej kombinacji dodatków, także powtórzonych. Osobna klasa dla każdej kombinacji („Latte z syropem”, „Latte z syropem i 2× shotem”…) to eksplozja klas: przy 7 dodatkach do napojów i 0-5 sztukach każdego jest 6⁷ = 279 936 wariantów jednego napoju.
+- **Rozwiązanie:** każdy dodatek to warstwa `AddOnDecorator`, która owija produkt i dolicza swoją cenę. Warstwy nakłada się w dowolnej liczbie i kolejności.
+- **Role:** `Product` - komponent (wspólny interfejs); `BaseProduct` - komponent konkretny; `AddOnDecorator` - dekorator; `compose()` - składa produkt z wyboru klienta.
+- **Rozszerzanie:** nowy dodatek to wpis w `dane/menu.json` (bez kodu); nowy rodzaj „warstwy” (np. rozmiar - W2) to nowa podklasa `Product`, bez zmian w koszyku i zamówieniu.
+- **Odrzucone:** lista dodatków jako pole produktu i cena liczona pętlą w jednej klasie - prostsze, ale każdy nowy rodzaj modyfikacji (rozmiar, wersja wegańska) zmieniałby tę klasę; instrukcja wymaga też Dekoratora.
+
+### Strategy - rabaty (W5)
+
+- **Problem:** rabaty liczy się różnie (procent, stała kwota, procent od progu), a lista rodzajów ma rosnąć bez zmian w kodzie zamówienia.
+- **Rozwiązanie:** `DiscountStrategy` z metodą `discount(kwota) -> int` (kwota rabatu w groszach); każda podklasa liczy rabat po swojemu. `Order` trzyma dwie strategie: `rabat_za_kwote` (z katalogu, zawsze `ThresholdDiscount`, która poniżej progu zwraca 0) i `kod` (domyślnie `NoDiscount`).
+- **Liczenie kwoty do zapłaty (W5.7-5.8, W5.10)** - bez sprawdzania rodzaju rabatu:
+
+  ```python
+  def applied_discounts(self) -> list[AppliedDiscount]:
+      kwota, wynik = self.total(), []
+      for strategia in (self._rabat_za_kwote, self._kod):  # stała kolejność
+          rabat = min(strategia.discount(kwota), kwota)      # nie poniżej 0 zł
+          if rabat:
+              wynik.append(AppliedDiscount(strategia.description, rabat))
+          kwota -= rabat
+      return wynik
+  ```
+
+  `if rabat` sprawdza tylko, czy kwota rabatu jest niezerowa (żeby nie pokazywać „−0 zł”), a nie jego rodzaj.
+- **Rabaty procentowe** zaokrąglają w dół do grosza: `kwota * procent // 100` (N5).
+- **Role:** `DiscountStrategy` - strategia; `NoDiscount`, `ThresholdDiscount`, `CodePercentageDiscount`, `CodeAmountDiscount` - strategie konkretne; `Order` - kontekst.
+- **Nowy rabat:** nowa podklasa `DiscountStrategy` + `register()` w `DiscountFactory` + wpis w `dane/rabaty.json`. `Order`, `Tavern` i `app.py` się nie zmieniają.
+- **Kody** (W5.4-5.6): `DiscountCatalog.code(kod)` normalizuje wpis (`strip().upper()`) i zwraca strategię albo zgłasza `ValueError("Nieznany kod rabatowy: …")`. `Tavern.apply_code()` woła `Order.set_code()` dopiero po udanym wyszukaniu, więc błędny kod nie zmienia zamówienia.
+
+### Observer - powiadomienia o zamówieniu (W7)
+
+- **Problem:** po złożeniu zamówienia kuchnia ma je dostać, historia - zapisać, a statystyki - policzyć. Gdyby `Order` wołał te klasy bezpośrednio, każda nowa reakcja wymagałaby zmiany zamówienia.
+- **Rozwiązanie:** `Order` (podmiot) trzyma listę obiektów typu `OrderObserver` i po każdym zdarzeniu woła `update(zamowienie, zdarzenie)` na każdym z nich. Nie zna ich klas (W7.2).
+- **Zdarzenia** (`OrderEvent`): `DODANO_POZYCJE` (`add`), `USUNIETO_POZYCJE` (`remove`), `ZMIENIONO_KOD` (`set_code`, `remove_code`), `ZLOZONO` (`place`).
+- **Obserwatorzy** (pakiet `obserwatorzy`, wszyscy reagują na `ZLOZONO`, pozostałe zdarzenia pomijają):
+
+  | Klasa | Nazwa w kiosku | Co robi | Gdzie widać efekt |
+  |---|---|---|---|
+  | `Galley` | Kambuz | dopisuje złożone zamówienie do listy do przygotowania (od najstarszego) | zakładka „Kambuz” |
+  | `Logbook` | Dziennik pokładowy | dopisuje zamówienie jako wiersz JSON do `dane/historia/zamowienia.jsonl`; `records()` czyta historię, `last_sequence()` - ostatni numer | plik historii |
+  | `SalesStats` | Statystyki | liczba zamówień, utarg (suma kwot do zapłaty), suma rabatów, najczęściej zamawiane pozycje i dodatki (`collections.Counter`); przy starcie `SalesStats.from_records(logbook.records())` | zakładka „Statystyki” |
+
+- **Jeden format rekordu:** funkcja `order_record(zamowienie) -> dict` (`obserwatorzy/dziennik.py`) zamienia złożone zamówienie na słownik zapisywany w historii; `SalesStats` liczy zarówno ze świeżego zamówienia, jak i z historii przez ten sam rekord, więc wyniki po restarcie są takie same.
+- **Nowy obserwator:** klasa z metodą `update()` dziedzicząca po `OrderObserver` i jedna linia w `SharedResources` (lista obserwatorów) - bez zmian w `Order`.
+- **Nowe zamówienie po złożeniu** (W6.6): `Tavern.place_order()` tworzy nowe `Order` i podpina do niego tych samych obserwatorów z `SharedResources`.
+- **Odrzucone:** obserwator odświeżający ekran - w Streamlit niepotrzebny (ekran rysuje się od nowa po każdym kliknięciu; uwaga w instrukcji etapu 3); `Protocol` zamiast `ABC` - `ABC` jest spójne z resztą projektu (N4) i jawnie pokazuje rolę w diagramie.
+
+## Stan sesji i zasoby wspólne (`interfejs`)
+
+```mermaid
+classDiagram
+    class SharedResources {
+        menu: Menu
+        rabaty: DiscountCatalog
+        numeracja: OrderNumbering
+        kambuz: Galley
+        dziennik: Logbook
+        statystyki: SalesStats
+        observers() list
+    }
+    class Tavern {
+        zasoby: SharedResources
+        zamowienie: Order
+        make_product(id_pozycji, dodatki) Product
+        add_to_cart(id_pozycji, ilosc, dodatki) CartItem
+        remove_from_cart(wpis)
+        apply_code(kod)
+        remove_code()
+        place_order(chwila) Order
+    }
+    Tavern --> SharedResources
+    Tavern --> Order
+```
+
+- `open_tavern(katalog_danych: Path, katalog_historii: Path) -> SharedResources` - wczytuje menu i rabaty, otwiera dziennik, odtwarza statystyki i numerację z historii. `app.py` woła ją raz, w funkcji z `@st.cache_resource` - wtedy wszystkie kioski (sesje) dzielą kuchnię, historię i statystyki (W7.7). Testy wołają ją z `tmp_path` jako katalogiem historii (N12).
+- `Tavern(zasoby)` żyje w `st.session_state` (jedna na sesję, W9.2); trzyma bieżące `Order`.
+- `make_product(id_pozycji, dodatki: Mapping[str, int])` - produkt z wyboru klienta (`id dodatku → liczba sztuk`, zera pomijane); UI używa go do ceny na żywo (W9.8). `add_to_cart` robi to samo i dodaje produkt do zamówienia.
+- `place_order(chwila=None)` - `chwila` domyślnie `datetime.now()` (parametr dla testów); nadaje numer z `numeracja`, woła `Order.place()`, zaczyna nowe zamówienie i zwraca złożone.
+
+## Przepływ: od wyboru do obserwatorów
+
+```mermaid
+sequenceDiagram
+    actor Klient
+    participant UI as app.py
+    participant T as Tavern
+    participant O as Order
+    participant K as Galley
+    participant D as Logbook
+    participant S as SalesStats
+    Klient->>UI: pozycja, dodatki (np. 2× shot), ilość
+    UI->>T: make_product(id, dodatki)
+    T-->>UI: Product (cena na żywo)
+    Klient->>UI: „Do koszyka”
+    UI->>T: add_to_cart(id, ilosc, dodatki)
+    T->>O: add(produkt, ilosc)
+    O->>K: update(O, DODANO_POZYCJE)
+    O->>D: update(O, DODANO_POZYCJE)
+    O->>S: update(O, DODANO_POZYCJE)
+    Klient->>UI: kod „ahoj15”, „Zastosuj”
+    UI->>T: apply_code("ahoj15")
+    T->>O: set_code(CodePercentageDiscount)
+    O-->>K: update(O, ZMIENIONO_KOD) … (pozostali tak samo)
+    UI->>O: total(), applied_discounts(), amount_due()
+    Klient->>UI: „Zamawiam”
+    UI->>T: place_order()
+    T->>O: place("CT-2026-0001", chwila)
+    O->>K: update(O, ZLOZONO) - dopisuje do listy
+    O->>D: update(O, ZLOZONO) - dopisuje wiersz do pliku
+    O->>S: update(O, ZLOZONO) - aktualizuje liczniki
+    T->>T: nowe Order z tymi samymi obserwatorami
+    UI-->>Klient: numer, data i godzina
+```
+
+## Interfejs (`app.py`)
+
+- **Kafelek pozycji:** przycisk „Do koszyka” przy pozycji bez dodatków dodaje ją od razu; przy pozycji z dodatkami otwiera okno `st.dialog` „Dobierz łupy” z polem liczby sztuk (0-5) dla każdego dodatku z grupy, ilością i ceną produktu przeliczaną po każdej zmianie (W9.8).
+- **Koszyk** (panel boczny): każda pozycja z opisem z dodatkami, ilością, wartością i przyciskiem „Usuń”; pole kodu z przyciskami „Zastosuj” i „Usuń kod” (błędny kod → `st.error`); podsumowanie: wartość koszyka, każdy rabat z opisem, łączny rabat, **do zapłaty** (W9.9); przycisk „Zamawiam” nieaktywny przy pustym koszyku (W9.10). Po złożeniu - `st.success` z numerem oraz datą i godziną (W0.3).
+- **Zakładki:** kategorie menu → „Kambuz” → „Statystyki” → „O twórcach” (W9.11). „Kambuz” i „Statystyki” pokazują stan wspólny dla wszystkich kiosków.
+- `app.py` dalej nie liczy cen ani rabatów - pokazuje wyniki metod `Product`, `Order` i obserwatorów.
+
+## Dane
+
+### `dane/menu.json`
+
+```json
+{
+  "dodatki": [
+    {"id": "shot_espresso", "nazwa": "Shot espresso", "cena": 4, "grupa": "napoje"},
+    {"id": "dodatkowy_ser", "nazwa": "Dodatkowy ser", "cena": 3, "grupa": "wytrawne"},
+    {"id": "kulka_lodow", "nazwa": "Kulka lodów", "cena": 5, "grupa": "slodkie"}
+  ],
+  "kategorie": [
+    {"id": "kawy", "nazwa": "Kawy z ładowni", "dodatki": "napoje", "pozycje": ["…"]},
+    {"id": "prowiant", "nazwa": "Prowiant z kambuza", "dodatki": "wytrawne", "pozycje": [
+      {"id": "owsianka_majtka", "typ": "danie", "nazwa": "Owsianka Majtka",
+       "opis": "…", "cena": 16, "dodatki": "slodkie"}
+    ]}
+  ]
+}
+```
+
+Dodatki (W3.1, ceny w zł):
+
+| Grupa `napoje` | Grupa `wytrawne` | Grupa `slodkie` |
+|---|---|---|
+| Mleko roślinne 3 | Dodatkowy ser 3 | Bita śmietana 3 |
+| Mleko bez laktozy 2 | Dodatkowe jajko 4 | Kulka lodów 5 |
+| Shot espresso 4 | Awokado 5 | Sos karmelowy 2 |
+| Syrop smakowy 3 | Łosoś 7 | Sos czekoladowy 2 |
+| Bita śmietana 3 | Sos Korsarza (ostry) 2 | Owoce sezonowe 4 |
+| Pianki marshmallow 2 | Bekon 5 | Orzechy 3 |
+| Cukier trzcinowy 0,50 | | Złoty pył 2 |
+
+Bita śmietana występuje w dwóch grupach jako dwa wpisy o różnych `id` (`bita_smietana_napoj`, `bita_smietana_deser`) - jeden dodatek należy do jednej grupy.
+
+Grupy kategorii: kawy, napoje z Tortugi, zimne trunki → `napoje`; prowiant → `wytrawne` (Owsianka Majtka, Rogalik Sternika → `slodkie`); skarby z kufra → `slodkie`.
+
+### `dane/rabaty.json`
+
+```json
+{
+  "rabat_za_kwote": {"typ": "prog", "prog": 150, "procent": 10},
+  "kody": [
+    {"typ": "kod_procentowy", "kod": "AHOJ15", "procent": 15},
+    {"typ": "kod_kwotowy", "kod": "SKARB10", "kwota": 10}
+  ]
+}
+```
+
+Kwoty (`prog`, `kwota`) w zł, zamieniane na grosze funkcją `pln()`. Opisy rabatów tworzą klasy, np. „Rabat za zamówienie od 150 zł (−10%)”, „Kod AHOJ15 (−15%)”, „Kod SKARB10 (−10 zł)”.
+
+### `dane/historia/zamowienia.jsonl`
+
+Jeden wiersz na złożone zamówienie, kwoty w groszach:
+
+```json
+{"numer": "CT-2026-0001", "data": "2026-12-06T14:35:12", "pozycje": [{"id": "latte_bosmana", "nazwa": "Latte Bosmana", "ilosc": 1, "dodatki": [{"id": "shot_espresso", "nazwa": "Shot espresso", "sztuk": 2}], "wartosc": 2300}], "wartosc": 2300, "rabaty": [{"opis": "Kod AHOJ15 (−15%)", "kwota": 345}], "do_zaplaty": 1955}
+```
+
+Katalog `dane/historia/` jest w `.gitignore` i poza ZIP-em (N7, N12); `Logbook` tworzy go, gdy nie istnieje. Zapis pod `threading.Lock` (kilka kiosków naraz).
+
+## Obsługa błędów
+
+| Sytuacja | Wyjątek |
+|---|---|
+| nieznany typ pozycji lub rabatu w JSON | `ValueError` |
+| ilość < 1 | `ValueError` |
+| usuwanie pozycji, której nie ma w koszyku | `ValueError` |
+| brak pozycji lub dodatku o podanym `id` | `KeyError` |
+| dodatek z innej grupy niż pozycja, więcej niż 5 sztuk jednego dodatku | `ValueError` |
+| nieznany kod rabatowy | `ValueError` |
+| procent rabatu spoza 1-100, ujemna kwota lub próg | `ValueError` |
+| złożenie pustego zamówienia | `ValueError` |
+| zmiana lub ponowne złożenie złożonego zamówienia | `ValueError` |
+
+Interfejs pokazuje komunikat wyjątku przez `st.error` tam, gdzie błąd zależy od klienta (kod rabatowy); pozostałym zapobiega (limity pól, nieaktywny przycisk).
+
+## Strategia testów
+
+- pytest, testy w `tests/` - po jednym pliku na pakiet: `test_menu.py`, `test_personalizacja.py` (nowy), `test_zamowienia.py`, `test_obserwatorzy.py` (nowy), `test_tawerna.py`.
+- Fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`), `zasoby` (`open_tavern` z historią w `tmp_path`) i `tawerna`.
+- Etap 2 zostawił 12 testów; etap 3 dodaje około 16 (razem około 28, wymagane co najmniej 14 - N6):
+
+  | Plik | Nowe testy |
+  |---|---|
+  | `test_personalizacja.py` | cena z jednym dodatkiem; z kilkoma różnymi i powtórzonymi naraz (+ opis „2× …”); dodatek z innej grupy odrzucony; szósta sztuka odrzucona |
+  | `test_zamowienia.py` | kod procentowy; kod kwotowy; rabat za kwotę poniżej i od progu; łączenie progu z kodem (160 zł → 122,40 zł); błędny kod nie zmienia rabatów; do zapłaty nie poniżej 0 zł; złożenie nadaje numer i datę; złożenie pustego zamówienia odrzucone; zmiana złożonego zamówienia odrzucona; powiadamianie obserwatora (testowego) o kolejnych zdarzeniach |
+  | `test_obserwatorzy.py` | Kambuz dostaje złożone zamówienie; Dziennik zapisuje rekord do pliku, a numeracja i statystyki po ponownym otwarciu kontynuują z historii |
+  | `test_tawerna.py` | po złożeniu zaczyna się nowe, puste zamówienie z tymi samymi obserwatorami |
+
+- Testy sprawdzają konkretne kwoty w groszach i konkretne numery (N6); daty podawane jawnie (`chwila`), żeby wynik nie zależał od zegara.
+- Styl PEP 8: `pycodestyle czarna_tawerna app.py tests`.
+
+## Etap 3 - materiał do rozdziału 3 sprawozdania
+
+- **3.1 Diagram klas** - diagramy z sekcji „Model klas” i „Stan sesji” złożone w jeden obrazek `sprawozdanie/zasoby/diagram_klas_etap3.png` (Mermaid → PNG).
+- **3.2 Dekorator** - sekcja „Decorator” wyżej: role, problem eksplozji klas (liczba wariantów), wielokrotny dodatek jako kilka warstw, gotowość na rozmiary.
+- **3.3 Strategia** - sekcja „Strategy”: role, kod `applied_discounts()` bez `if` na rodzaj, kroki dodania nowego rabatu (klasa + `register` + wpis JSON) i dlaczego `Order` się nie zmienia.
+- **3.4 Obserwator** - sekcja „Observer”: podmiot, obserwatorzy, zdarzenia, tabela obserwatorów, dodanie nowego bez zmiany `Order`.
+- **3.5 Decyzje projektowe** - tabela niżej.
+- **3.6 Zrzuty ekranu** - okno „Dobierz łupy” z ceną; koszyk z dodatkami, kodem i rabatem za kwotę; komunikat po złożeniu; zakładki „Kambuz” i „Statystyki” oraz fragment `zamowienia.jsonl`; wynik `pytest -v`.
+
+### Decyzje projektowe etapu 3
+
+| Decyzja | Uzasadnienie | Rozważane alternatywy |
+|---|---|---|
+| dodatek jako dekorator jednej sztuki, powtórzenie = kolejna warstwa | jedna klasa dekoratora obsługuje dowolne kombinacje i powtórzenia; cena liczy się sama przez złożenie warstw | dekorator z polem `sztuk` - mniej warstw, ale dwie drogi na to samo; osobne klasy na kombinacje - eksplozja klas |
+| trzy grupy dodatków, grupa z kategorii z możliwością nadpisania w pozycji | prosta reguła dla klienta, a wyjątki (owsianka, rogalik) bez zmiany kodu | lista dopasowań przy każdym dodatku (jak w poczekalni) - dokładniejsza, ale trudniejsza w utrzymaniu |
+| `Order` istnieje od początku sesji i zawiera koszyk | instrukcja wymaga powiadomień o dodaniu pozycji i zmianie rabatu, więc podmiot musi istnieć przed złożeniem | zamówienie tworzone z koszyka dopiero przy „Zamawiam” (poczekalnia) - wtedy nie ma kogo obserwować przed złożeniem |
+| dwie strategie w zamówieniu (rabat za kwotę, kod) w stałej kolejności | spełnia regułę „kody się nie łączą, kod łączy się z rabatem za kwotę” bez `if` na rodzaj | lista dowolnych strategii - łatwo złożyć dwa kody; jedna strategia łącząca - dodatkowa klasa i wzorzec spoza ustalonej czwórki |
+| kody rabatowe w `dane/rabaty.json` tworzone przez fabrykę z rejestrem | nowy kod bez zmiany kodu, nowy rodzaj rabatu bez zmiany istniejących klas; ta sama fabryka co dla menu | kody zapisane w kodzie; `if`/`match` po polu `typ` |
+| numer `CT-RRRR-NNNN`, licznik bez zerowania odtwarzany z historii | czytelny dla klienta, unikalny „po wieki”, bez osobnego pliku licznika | numer od 1 w każdej sesji - powtarzałby się; licznik zerowany co rok - ryzyko pomyłki przy zmianie roku |
+| historia w JSON Lines, statystyki odtwarzane z historii | dopisywanie jednego wiersza bez przepisywania pliku; jedno źródło prawdy | jeden plik JSON - trzeba go przepisywać przy każdym zamówieniu; osobny plik statystyk - dwa źródła mogą się rozjechać; baza danych - zbędna przy tej skali |
+| obserwatorzy i numeracja we wspólnym obiekcie (`st.cache_resource`), zamówienie w sesji | jedna kuchnia i jedna historia dla wszystkich kiosków, ale każdy klient ma swój koszyk | obserwatorzy w sesji - każdy kiosk miałby własną kuchnię |
+| obserwatorzy w osobnym pakiecie `obserwatorzy` | `Order` nie importuje obserwatorów (W7.2); logika testowalna bez Streamlita | obserwatorzy w `interfejs` - mieszaliby logikę z warstwą sesji |
 
 ## Etap 2 - materiał do rozdziału 2 sprawozdania
 
 ### Diagram klas (2.1)
 
-Model klas z sekcji wyżej - obejmuje całą logikę etapu 2. Diagram renderowany z Mermaid do obrazka (PNG) wstawianego do sprawozdania.
+Model klas etapu 2 (menu, fabryka, koszyk, `Tavern`) - `sprawozdanie/zasoby/diagram_klas_etap2.png`.
 
 ### Fabryka w projekcie (2.2)
 
@@ -127,7 +491,7 @@ Model klas z sekcji wyżej - obejmuje całą logikę etapu 2. Diagram renderowan
 - `app.py` tylko wyświetla dane i wywołuje metody `Tavern` i `Cart`; nie liczy cen ani nie sprawdza reguł (wartość pozycji i koszyka liczą `CartItem.value()` i `Cart.total()`).
 - `Tavern` trzymana jest w `st.session_state`, żeby koszyk przetrwał przeładowania Streamlita (W9.2).
 - Menu to kafelki w zakładkach kategorii (zdjęcie, nazwa, opis, cena, ilość, przycisk „Do koszyka”). Zdjęcie dobiera `app.py` po `id` pozycji (`dane/zdjecia/<id>.jpg`, w razie braku `brak.jpg`) - to sprawa prezentacji, więc model `MenuItem` nie ma pola ze zdjęciem (W9.5, W9.6).
-- Zakładka „O twórcach” to ostatnia zakładka `st.tabs`; dane zespołu są stałą w `app.py` (to treść prezentacji, nie logika, więc nie trafiają do pakietu `czarna_tawerna`) (W9.7).
+- Zakładka „O twórcach” to ostatnia zakładka `st.tabs`; dane zespołu są stałą w `app.py` (to treść prezentacji, nie logika) (W9.7).
 - Błędy logiki to wyjątki (`ValueError`, `KeyError`); interfejs nie dopuszcza do błędnych akcji (pole ilości przyjmuje tylko 1-20, usuwanie dotyczy pozycji widocznej w koszyku).
 
 ### Decyzje projektowe (2.4)
@@ -147,56 +511,10 @@ Model klas z sekcji wyżej - obejmuje całą logikę etapu 2. Diagram renderowan
 - kiosk z menu (zakładki kategorii) i koszykiem z kilkoma pozycjami i wartością koszyka - `sprawozdanie/zasoby/zrzut_kiosk_menu_koszyk.png`,
 - wynik `pytest -v` (wszystkie testy przechodzą) - `sprawozdanie/zasoby/zrzut_pytest.png`.
 
-Diagram klas: `sprawozdanie/zasoby/diagram_klas_etap2.png`. Wszystkie trzy obrazki odtwarzają skrypty z `sprawozdanie/narzedzia/` (opis w tamtejszym `README.md`) - po zmianach w kodzie trzeba je wygenerować ponownie.
-
-## Przepływ: od wyboru do koszyka
-
-```mermaid
-sequenceDiagram
-    actor Klient
-    participant UI as app.py
-    participant T as Tavern
-    participant M as Menu
-    participant K as Cart
-    Klient->>UI: wybiera kategorię i pozycję, ilość, „Do koszyka”
-    UI->>T: add_to_cart(id_pozycji, ilosc)
-    T->>M: item(id_pozycji)
-    M-->>T: MenuItem
-    T->>K: add(pozycja, ilosc)
-    UI->>K: total()
-    UI-->>Klient: lista pozycji z cenami i wartość koszyka
-    Klient->>UI: „✕” przy pozycji
-    UI->>K: remove(wpis)
-```
-
-## Dane
-
-`dane/menu.json` zawiera `kategorie[]`: `id`, `nazwa`, `pozycje[]`; pozycja: `id`, `typ` (`napoj` / `danie`), `nazwa`, `opis`, `cena` (w zł), opcjonalnie `oznaczenia`.
-
-Ceny w JSON są w złotych; przy wczytywaniu zamieniane na grosze funkcją `pln()` (N5). Ceny napojów odpowiadają rozmiarowi Szalupa z rozdziału 1; rozmiary i dodatki („łupy”) wrócą do pliku z poczekalni.
-
-## Obsługa błędów
-
-| Sytuacja | Wyjątek |
-|---|---|
-| nieznany typ pozycji w JSON | `ValueError` |
-| ilość < 1 | `ValueError` |
-| usuwanie pozycji, której nie ma w koszyku | `ValueError` |
-| brak pozycji o podanym `id` | `KeyError` |
-
-## Strategia testów
-
-- pytest, testy w `tests/` - po jednym pliku na pakiet (`test_menu.py`, `test_zamowienia.py`, `test_tawerna.py`).
-- Wspólne fixture'y w `tests/conftest.py`: `menu` (prawdziwy `dane/menu.json`) i `tawerna`.
-- Testowana jest logika, nie interfejs Streamlit (N2 to umożliwia).
-- Fabryka: tworzy właściwy typ, przepisuje dane, odrzuca nieznany typ, przyjmuje nowy typ przez `register()`; nowa kategoria wymaga tylko zmiany JSON.
-- Koszyk: suma, dodawanie, usuwanie, usuwanie pozycji spoza koszyka, czyszczenie, ilość < 1, dokładność kwot.
-- Przypadki błędne mają testy z `pytest.raises`, a każdy test sprawdza konkretny wynik (N6).
-- Styl PEP 8 sprawdza `pycodestyle czarna_tawerna app.py tests` (konfiguracja w `setup.cfg`).
+Obrazki odtwarzają skrypty z `sprawozdanie/narzedzia/` (opis w tamtejszym `README.md`) - po zmianach w kodzie trzeba je wygenerować ponownie.
 
 ## Otwarte decyzje
 
-- Zakres etapów 3-4 - po publikacji instrukcji; wtedy decyzja, które elementy wracają z poczekalni.
+- Zakres etapu 4 - po publikacji instrukcji; wtedy decyzja, które elementy wracają z poczekalni (statusy, panel obsługi, tablica statusów, paragon PDF, rozmiary).
 - Osobny widok obsługi (np. druga strona Streamlit) zamiast sekcji w widoku kiosku - gdy wróci panel obsługi.
 - Program lojalnościowy (Karta Załogi) i zestawy - czy wracają.
-- Czy zamówienia mają przetrwać zamknięcie aplikacji.
